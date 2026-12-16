@@ -1,4 +1,4 @@
-.PHONY: setup test lint benchmark
+.PHONY: setup test lint benchmark sqi
 
 PYTHON := .venv/Scripts/python.exe
 PYTEST := .venv/Scripts/pytest.exe
@@ -16,3 +16,6 @@ lint:
 
 benchmark:
 	$(PYTHON) -m pulselab.benchmark --config configs/default.yaml
+
+sqi:
+	$(PYTHON) -m pulselab.sqi.cli --config configs/default.yaml

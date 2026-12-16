@@ -1,6 +1,6 @@
 param(
     [Parameter(Position=0)]
-    [ValidateSet("setup", "test", "lint", "feasibility", "benchmark")]
+    [ValidateSet("setup", "test", "lint", "feasibility", "benchmark", "sqi")]
     [string]$Task = "test"
 )
 
@@ -25,5 +25,8 @@ switch ($Task) {
     }
     "benchmark" {
         & $Python -m pulselab.benchmark --config configs/default.yaml
+    }
+    "sqi" {
+        & $Python -m pulselab.sqi.cli --config configs/default.yaml
     }
 }

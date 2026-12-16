@@ -20,23 +20,22 @@ from pulselab.datasets import DatasetSample, load_dataset
 from pulselab.degradations import apply_degradation
 from pulselab.methods import OpenRPPGWrapper, chrom_rppg, pos_rppg
 from pulselab.metrics import compute_gt_window_hr, compute_metrics, sliding_window_hr
-from pulselab.roi import FaceMeshROIExtractor
+from pulselab.roi import FaceMeshROIExtractor, ROISequence
+from pulselab.sqi import compute_window_sqi_features, score_sqi_rules
 
 
 def _estimate_method_bvp(
     method: str,
     frames_rgb: np.ndarray,
     fps: float,
-    roi_extractor: FaceMeshROIExtractor,
+    roi: ROISequence,
     neural_wrapper: OpenRPPGWrapper,
 ) -> tuple[np.ndarray, float]:
     """Run a classical or neural rPPG method and return (bvp, effective_fps)."""
     key = method.lower().strip()
     if key == "pos":
-        roi = roi_extractor.extract(frames_rgb)
         return pos_rppg(roi.rgb_trace, fps=fps), fps
     if key == "chrom":
-        roi = roi_extractor.extract(frames_rgb)
         return chrom_rppg(roi.rgb_trace, fps=fps), fps
 
     bvp, ts = neural_wrapper.extract_bvp(method, frames_rgb, fps=fps)
@@ -111,12 +110,14 @@ def run_benchmark(config: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
                         level=level,
                         seed=seed,
                     )
+                    roi = roi_extractor.extract(deg_frames)
+                    method_outputs: dict[str, tuple[np.ndarray, float, np.ndarray, np.ndarray]] = {}
                     for method in methods:
                         bvp, bvp_fps = _estimate_method_bvp(
                             method=method,
                             frames_rgb=deg_frames,
                             fps=eff_fps,
-                            roi_extractor=roi_extractor,
+                            roi=roi,
                             neural_wrapper=neural_wrapper,
                         )
                         centers, pred_hr = sliding_window_hr(
@@ -127,8 +128,23 @@ def run_benchmark(config: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
                             min_bpm=min_bpm,
                             max_bpm=max_bpm,
                         )
-                        if centers.size == 0:
-                            continue
+                        if centers.size > 0:
+                            method_outputs[method] = (bvp, bvp_fps, centers, pred_hr)
+
+                    pos_hrs = method_outputs["pos"][3] if "pos" in method_outputs else None
+                    neural_ref_method = next(
+                        (
+                            m
+                            for m in methods
+                            if m.lower() not in ("pos", "chrom") and m in method_outputs
+                        ),
+                        None,
+                    )
+                    neural_hrs = (
+                        method_outputs[neural_ref_method][3] if neural_ref_method else None
+                    )
+
+                    for method, (bvp, bvp_fps, centers, pred_hr) in method_outputs.items():
                         gt_hr = compute_gt_window_hr(
                             gt_bvp=sample.gt_bvp,
                             gt_hr=sample.gt_hr,
@@ -138,7 +154,36 @@ def run_benchmark(config: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
                             min_bpm=min_bpm,
                             max_bpm=max_bpm,
                         )
-                        for c, p_hr, g_hr in zip(centers, pred_hr, gt_hr, strict=True):
+                        half_w = 0.5 * window_sec
+                        for idx, (c, p_hr, g_hr) in enumerate(
+                            zip(centers, pred_hr, gt_hr, strict=True)
+                        ):
+                            bvp_i0 = max(0, int(round((c - half_w) * bvp_fps)))
+                            bvp_i1 = min(bvp.size, int(round((c + half_w) * bvp_fps)))
+                            roi_i0 = max(0, int(round((c - half_w) * eff_fps)))
+                            roi_i1 = min(roi.confidence.size, int(round((c + half_w) * eff_fps)))
+
+                            hr_pos_i = (
+                                float(pos_hrs[idx])
+                                if pos_hrs is not None and idx < pos_hrs.size
+                                else None
+                            )
+                            hr_neu_i = (
+                                float(neural_hrs[idx])
+                                if neural_hrs is not None and idx < neural_hrs.size
+                                else None
+                            )
+                            sqi_feat = compute_window_sqi_features(
+                                bvp=bvp[bvp_i0:bvp_i1],
+                                fps=bvp_fps,
+                                hr_pos=hr_pos_i,
+                                hr_neural=hr_neu_i,
+                                face_confidence=roi.confidence[roi_i0:roi_i1],
+                                roi_centers=roi.roi_centers[roi_i0:roi_i1],
+                                min_bpm=min_bpm,
+                                max_bpm=max_bpm,
+                            )
+                            sqi_res = score_sqi_rules(sqi_feat)
                             window_rows.append(
                                 {
                                     "subject_id": sample.subject_id,
@@ -151,6 +196,15 @@ def run_benchmark(config: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
                                     "abs_error": float(abs(p_hr - g_hr))
                                     if np.isfinite(p_hr) and np.isfinite(g_hr)
                                     else float("nan"),
+                                    "spectral_peak_snr": sqi_feat.spectral_peak_snr,
+                                    "peak_dominance_ratio": sqi_feat.peak_dominance_ratio,
+                                    "inter_method_agreement_bpm": (
+                                        sqi_feat.inter_method_agreement_bpm
+                                    ),
+                                    "face_detection_confidence": sqi_feat.face_detection_confidence,
+                                    "motion_magnitude": sqi_feat.motion_magnitude,
+                                    "sqi_score": sqi_res.score,
+                                    "sqi_label": sqi_res.label,
                                 }
                             )
 
