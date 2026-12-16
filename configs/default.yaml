@@ -1,16 +1,45 @@
 seed: 42
 
+dataset:
+  name: ubfc_rppg
+  max_subjects: null  # set an integer (e.g., 5) for quick smoke runs
+
 benchmark:
   window_sec: 30.0
   stride_sec: 1.0
   fps_default: 30.0
+  min_bpm: 42.0
+  max_bpm: 210.0
   methods:
     - pos
     - chrom
-    - FacePhys
-    - PhysNet
-    - TSCAN
+    - FacePhys.rlap
+    - PhysNet.rlap
+    - TSCAN.rlap
+  degradations:
+    clean:
+      - 0
+    brightness:
+      - 0.7
+      - 0.4
+      - 0.2
+    gaussian_noise:
+      - 5.0
+      - 15.0
+      - 25.0
+    h264_crf:
+      - 23
+      - 33
+      - 43
+    resolution:
+      - 0.5
+      - 0.25
+    fps_reduction:
+      - 15.0
+      - 10.0
+      - 5.0
 
 paths:
   data_dir: data
   results_dir: results
+  face_landmarker_model: models/face_landmarker.task
