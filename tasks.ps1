@@ -1,0 +1,29 @@
+param(
+    [Parameter(Position=0)]
+    [ValidateSet("setup", "test", "lint", "feasibility", "benchmark")]
+    [string]$Task = "test"
+)
+
+$ErrorActionPreference = "Stop"
+$Python = ".\.venv\Scripts\python.exe"
+$Pytest = ".\.venv\Scripts\pytest.exe"
+$Ruff = ".\.venv\Scripts\ruff.exe"
+
+switch ($Task) {
+    "setup" {
+        uv venv --python 3.11 .venv
+        uv pip install --python $Python -e ".[dev]"
+    }
+    "test" {
+        & $Pytest -v
+    }
+    "lint" {
+        & $Ruff check src tests scripts
+    }
+    "feasibility" {
+        & $Python scripts/check_open_rppg.py
+    }
+    "benchmark" {
+        & $Python -m pulselab.benchmark --config configs/default.yaml
+    }
+}

@@ -1,0 +1,16 @@
+seed: 42
+
+benchmark:
+  window_sec: 30.0
+  stride_sec: 1.0
+  fps_default: 30.0
+  methods:
+    - pos
+    - chrom
+    - FacePhys
+    - PhysNet
+    - TSCAN
+
+paths:
+  data_dir: data
+  results_dir: results

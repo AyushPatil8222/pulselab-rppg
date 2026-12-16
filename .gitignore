@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Data & large artifacts (datasets downloaded manually)
+data/*
+!data/.gitkeep
+*.avi
+*.mp4
+*.mkv
+*.mov
+*.wav
+*.npy
+*.npz
+*.pt
+*.pth
+*.onnx
+
+# Results (keep tracked or selective? Usually keep summary CSV/JSON/plots, ignore temp)
+results/*.tmp
+
+# Node / Frontend (Phase 3)
+frontend/node_modules/
+frontend/dist/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
