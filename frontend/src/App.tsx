@@ -1,0 +1,322 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { CalibrationView } from './components/CalibrationView';
+import { WaveformChart } from './components/WaveformChart';
+import type { TelemetryPayload } from './types';
+
+const INITIAL_TELEMETRY: TelemetryPayload = {
+  bpm: null,
+  rmssd_ms: null,
+  sdnn_ms: null,
+  respiration_rpm: null,
+  sqi: { score: 0, label: 'POOR', reasons: ['Camera stopped'] },
+  waveform: [],
+  roi_polygons: [],
+  face_detected: false,
+  buffer_seconds: 0,
+  recording: false,
+};
+
+export function App() {
+  const [dark, setDark] = useState(true);
+  const [tab, setTab] = useState<'live' | 'calibration'>('live');
+  const [running, setRunning] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [savedPath, setSavedPath] = useState<string | null>(null);
+  const [telemetry, setTelemetry] = useState<TelemetryPayload>(INITIAL_TELEMETRY);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const overlayRef = useRef<HTMLCanvasElement | null>(null);
+  const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  const stopCamera = () => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setRunning(false);
+  };
+
+  const startCamera = async () => {
+    setErrorMsg(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480, frameRate: { ideal: 30 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+
+      const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${proto}://${window.location.host}/ws/stream`);
+      wsRef.current = ws;
+
+      ws.onmessage = (evt) => {
+        const data: TelemetryPayload = JSON.parse(evt.data);
+        setTelemetry(data);
+        setRecording(data.recording);
+      };
+      ws.onerror = () => setErrorMsg('WebSocket connection error. Is the FastAPI backend running?');
+
+      const capCanvas = document.createElement('canvas');
+      capCanvas.width = 320;
+      capCanvas.height = 240;
+      captureCanvasRef.current = capCanvas;
+
+      timerRef.current = window.setInterval(() => {
+        const v = videoRef.current;
+        if (!v || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+        const ctx = capCanvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(v, 0, 0, capCanvas.width, capCanvas.height);
+        const image = capCanvas.toDataURL('image/jpeg', 0.8);
+        wsRef.current.send(JSON.stringify({ image, ts: performance.now() / 1000 }));
+      }, 66); // ~15 fps capture for smooth CPU-friendly local processing
+
+      setRunning(true);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to access webcam.');
+    }
+  };
+
+  useEffect(() => {
+    const canvas = overlayRef.current;
+    const video = videoRef.current;
+    if (!canvas || !video) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    canvas.width = video.clientWidth || 640;
+    canvas.height = video.clientHeight || 480;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = telemetry.sqi.label === 'POOR' ? '#f59e0b' : '#10b981';
+    ctx.lineWidth = 2;
+    for (const poly of telemetry.roi_polygons) {
+      if (poly.length < 3) continue;
+      ctx.beginPath();
+      poly.forEach(([nx, ny], idx) => {
+        const x = nx * canvas.width;
+        const y = ny * canvas.height;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }, [telemetry]);
+
+  useEffect(() => () => stopCamera(), []);
+
+  const toggleRecord = async () => {
+    if (!recording) {
+      setSavedPath(null);
+      await fetch('/api/record/start', { method: 'POST' });
+      setRecording(true);
+    } else {
+      const res = await fetch('/api/record/stop', { method: 'POST' });
+      const data = await res.json();
+      setRecording(false);
+      if (data.saved_path) setSavedPath(data.saved_path);
+    }
+  };
+
+  const isPoor = telemetry.sqi.label === 'POOR';
+  const badgeClasses =
+    telemetry.sqi.label === 'GOOD'
+      ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+      : telemetry.sqi.label === 'FAIR'
+        ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+        : 'bg-rose-500/15 text-rose-500 border-rose-500/30';
+
+  return (
+    <div className={dark ? 'dark' : ''}>
+      <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        <header className="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur">
+          <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-xl font-bold tracking-tight text-emerald-500">PulseLab</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                100% On-Device • No Upload
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setTab('live')}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
+                  tab === 'live'
+                    ? 'bg-emerald-600 text-white'
+                    : 'hover:bg-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                Live Monitor
+              </button>
+              <button
+                onClick={() => setTab('calibration')}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
+                  tab === 'calibration'
+                    ? 'bg-emerald-600 text-white'
+                    : 'hover:bg-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                Calibration
+              </button>
+              <button
+                onClick={() => setDark((d) => !d)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm"
+              >
+                {dark ? 'Light' : 'Dark'}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+            Privacy: All video processing runs locally on your machine. Nothing is uploaded, and
+            nothing is stored unless you press Record.
+          </div>
+
+          {errorMsg && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">
+              {errorMsg}
+            </div>
+          )}
+
+          {tab === 'calibration' ? (
+            <CalibrationView currentCameraBpm={isPoor ? null : telemetry.bpm} />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">Live Camera Preview & ROI Overlay</span>
+                    <div className="flex gap-2">
+                      {!running ? (
+                        <button
+                          onClick={startCamera}
+                          className="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-sm font-medium"
+                        >
+                          Start Camera
+                        </button>
+                      ) : (
+                        <button
+                          onClick={stopCamera}
+                          className="rounded-lg bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 text-sm font-medium"
+                        >
+                          Stop Camera
+                        </button>
+                      )}
+                      <button
+                        onClick={toggleRecord}
+                        disabled={!running}
+                        className={`rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-40 ${
+                          recording
+                            ? 'bg-rose-600 text-white'
+                            : 'border border-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        {recording ? 'Stop Record' : 'Record'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="relative aspect-video bg-slate-900 rounded-lg overflow-hidden">
+                    <video ref={videoRef} muted playsInline className="w-full h-full object-cover" />
+                    <canvas
+                      ref={overlayRef}
+                      className="absolute inset-0 w-full h-full pointer-events-none"
+                    />
+                  </div>
+                  {savedPath && (
+                    <p className="text-xs text-emerald-500">Saved local recording: {savedPath}</p>
+                  )}
+                </div>
+
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Signal Quality Index
+                      </span>
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${badgeClasses}`}>
+                        {telemetry.sqi.label} ({telemetry.sqi.score.toFixed(0)}/100)
+                      </span>
+                    </div>
+
+                    {isPoor ? (
+                      <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-4 text-rose-500">
+                        <div className="text-lg font-bold">Unreliable Signal (POOR)</div>
+                        <p className="text-xs mt-1">
+                          Hold still, face the camera, and improve lighting. Reading suppressed.
+                        </p>
+                        {telemetry.sqi.reasons.length > 0 && (
+                          <p className="text-xs mt-2 opacity-80">
+                            {telemetry.sqi.reasons.join(' • ')}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="text-xs text-slate-500">Estimated Heart Rate</div>
+                        <div className="text-5xl font-bold tracking-tight mt-1">
+                          {telemetry.bpm ?? '--'}{' '}
+                          <span className="text-lg font-normal text-slate-400">BPM</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+                      <div className="text-xs text-slate-500">RMSSD</div>
+                      <div className="text-xl font-bold mt-1">
+                        {isPoor || telemetry.rmssd_ms === null ? '--' : `${telemetry.rmssd_ms} ms`}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+                      <div className="text-xs text-slate-500">SDNN</div>
+                      <div className="text-xl font-bold mt-1">
+                        {isPoor || telemetry.sdnn_ms === null ? '--' : `${telemetry.sdnn_ms} ms`}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+                      <div className="text-xs text-slate-500">Resp. Rate</div>
+                      <div className="text-xl font-bold mt-1">
+                        {isPoor || telemetry.respiration_rpm === null
+                          ? '--'
+                          : `${telemetry.respiration_rpm} rpm`}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <WaveformChart samples={telemetry.waveform} isPoor={isPoor} />
+            </>
+          )}
+        </main>
+
+        <footer className="border-t border-slate-200 dark:border-slate-800 py-3 text-center text-xs text-slate-500">
+          Wellness estimate only, not a medical device.
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+export default App;

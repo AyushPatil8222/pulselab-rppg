@@ -1,6 +1,6 @@
 param(
     [Parameter(Position=0)]
-    [ValidateSet("setup", "test", "lint", "feasibility", "benchmark", "sqi")]
+    [ValidateSet("setup", "test", "lint", "feasibility", "benchmark", "sqi", "app")]
     [string]$Task = "test"
 )
 
@@ -28,5 +28,8 @@ switch ($Task) {
     }
     "sqi" {
         & $Python -m pulselab.sqi.cli --config configs/default.yaml
+    }
+    "app" {
+        & $Python -m uvicorn pulselab.app.server:app --host 127.0.0.1 --port 8000
     }
 }

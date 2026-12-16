@@ -1,4 +1,4 @@
-.PHONY: setup test lint benchmark sqi
+.PHONY: setup test lint benchmark sqi app
 
 PYTHON := .venv/Scripts/python.exe
 PYTEST := .venv/Scripts/pytest.exe
@@ -19,3 +19,6 @@ benchmark:
 
 sqi:
 	$(PYTHON) -m pulselab.sqi.cli --config configs/default.yaml
+
+app:
+	$(PYTHON) -m uvicorn pulselab.app.server:app --host 127.0.0.1 --port 8000

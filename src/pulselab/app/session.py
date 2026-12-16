@@ -1,0 +1,202 @@
+"""Live webcam session processor (ROI, POS/CHROM, HRV, respiration, SQI, local record)."""
+
+from __future__ import annotations
+
+import json
+from collections import deque
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import mediapipe as mp
+import numpy as np
+
+from pulselab.app.physiology import compute_hrv_metrics, estimate_respiration_rate
+from pulselab.methods.classical import chrom_rppg, pos_rppg
+from pulselab.metrics import estimate_hr_welch
+from pulselab.roi import ROI_POLYGONS, compute_polygon_mean_rgb, ensure_face_landmarker_model
+from pulselab.sqi import compute_window_sqi_features, score_sqi_rules
+
+
+class LiveSessionProcessor:
+    """Stateful rolling-window processor for live webcam rPPG frames."""
+
+    def __init__(
+        self,
+        model_path: str | Path = "models/face_landmarker.task",
+        max_buffer_sec: float = 15.0,
+        recordings_dir: str | Path = "results/recordings",
+    ) -> None:
+        resolved = ensure_face_landmarker_model(model_path)
+        options = mp.tasks.vision.FaceLandmarkerOptions(
+            base_options=mp.tasks.BaseOptions(model_asset_path=str(resolved)),
+            num_faces=1,
+            min_face_detection_confidence=0.5,
+            min_face_presence_confidence=0.5,
+            min_tracking_confidence=0.5,
+        )
+        self._landmarker = mp.tasks.vision.FaceLandmarker.create_from_options(options)
+        self._max_buffer_sec = max_buffer_sec
+        self._recordings_dir = Path(recordings_dir)
+
+        self._ts: deque[float] = deque()
+        self._rgb: deque[np.ndarray] = deque()
+        self._conf: deque[float] = deque()
+        self._centers: deque[np.ndarray] = deque()
+
+        self.recording: bool = False
+        self._recorded_samples: list[dict[str, Any]] = []
+
+    def close(self) -> None:
+        self._landmarker.close()
+
+    def start_recording(self) -> None:
+        self.recording = True
+        self._recorded_samples = []
+
+    def stop_recording(self) -> Path | None:
+        self.recording = False
+        if not self._recorded_samples:
+            return None
+        self._recordings_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        out_path = self._recordings_dir / f"session_{stamp}.json"
+        with out_path.open("w", encoding="utf-8") as f:
+            json.dump(self._recorded_samples, f, indent=2)
+        self._recorded_samples = []
+        return out_path
+
+    def process_frame(self, frame_rgb: np.ndarray, ts_sec: float) -> dict[str, Any]:
+        """Process a single RGB frame and return live telemetry payload."""
+        h, w = frame_rgb.shape[:2]
+        mp_img = mp.Image(
+            image_format=mp.ImageFormat.SRGB,
+            data=np.ascontiguousarray(frame_rgb),
+        )
+        result = self._landmarker.detect(mp_img)
+
+        roi_polygons_norm: list[list[list[float]]] = []
+        face_detected = False
+        conf = 0.0
+        center = np.array([np.nan, np.nan], dtype=np.float64)
+        mean_rgb: np.ndarray | None = None
+
+        if result.face_landmarks:
+            landmarks = result.face_landmarks[0]
+            polygons_px: list[np.ndarray] = []
+            xs: list[float] = []
+            ys: list[float] = []
+            for idx_group in ROI_POLYGONS:
+                poly_norm = [
+                    [float(landmarks[idx].x), float(landmarks[idx].y)] for idx in idx_group
+                ]
+                roi_polygons_norm.append(poly_norm)
+                pts = np.array(
+                    [
+                        [
+                            np.clip(landmarks[idx].x * w, 0, w - 1),
+                            np.clip(landmarks[idx].y * h, 0, h - 1),
+                        ]
+                        for idx in idx_group
+                    ],
+                    dtype=np.int32,
+                )
+                polygons_px.append(pts)
+                xs.extend([landmarks[idx].x for idx in idx_group])
+                ys.extend([landmarks[idx].y for idx in idx_group])
+
+            mean_rgb = compute_polygon_mean_rgb(frame_rgb, polygons_px)
+            if mean_rgb is not None:
+                face_detected = True
+                conf = 1.0
+                center = np.array([float(np.mean(xs)), float(np.mean(ys))], dtype=np.float64)
+
+        if mean_rgb is None:
+            mean_rgb = self._rgb[-1].copy() if self._rgb else np.zeros(3, dtype=np.float64)
+
+        self._ts.append(float(ts_sec))
+        self._rgb.append(mean_rgb)
+        self._conf.append(conf)
+        self._centers.append(center)
+
+        while len(self._ts) > 2 and (self._ts[-1] - self._ts[0]) > self._max_buffer_sec:
+            self._ts.popleft()
+            self._rgb.popleft()
+            self._conf.popleft()
+            self._centers.popleft()
+
+        buf_sec = (self._ts[-1] - self._ts[0]) if len(self._ts) >= 2 else 0.0
+        fps = (len(self._ts) - 1) / buf_sec if buf_sec > 0.2 else 30.0
+
+        bpm: float | None = None
+        rmssd_ms: float | None = None
+        sdnn_ms: float | None = None
+        resp_rpm: float | None = None
+        waveform: list[float] = []
+        sqi_payload: dict[str, Any] = {
+            "score": 0.0,
+            "label": "POOR",
+            "reasons": ["Buffering signal..."],
+        }
+
+        if len(self._rgb) >= 60 and buf_sec >= 4.0:
+            rgb_arr = np.asarray(self._rgb, dtype=np.float64)
+            bvp_pos = pos_rppg(rgb_arr, fps=fps)
+            bvp_chrom = chrom_rppg(rgb_arr, fps=fps)
+
+            hr_pos = estimate_hr_welch(bvp_pos, fps=fps)
+            hr_chrom = estimate_hr_welch(bvp_chrom, fps=fps)
+            if np.isfinite(hr_pos):
+                bpm = round(float(hr_pos), 1)
+
+            hrv = compute_hrv_metrics(bvp_pos, fps=fps)
+            rmssd_ms = hrv["rmssd_ms"]
+            sdnn_ms = hrv["sdnn_ms"]
+            resp_rpm = estimate_respiration_rate(rgb_arr[:, 1], fps=fps)
+
+            sqi_feat = compute_window_sqi_features(
+                bvp=bvp_pos,
+                fps=fps,
+                hr_pos=hr_pos,
+                hr_neural=hr_chrom,
+                face_confidence=np.asarray(self._conf, dtype=np.float64),
+                roi_centers=np.asarray(self._centers, dtype=np.float64),
+            )
+            sqi_res = score_sqi_rules(sqi_feat)
+            sqi_payload = {
+                "score": sqi_res.score,
+                "label": sqi_res.label,
+                "reasons": list(sqi_res.reasons),
+            }
+
+            tail = bvp_pos[-min(180, bvp_pos.size) :]
+            std = float(np.std(tail))
+            if std > 1e-10:
+                tail = (tail - np.mean(tail)) / std
+            waveform = [round(float(x), 4) for x in tail]
+
+        payload = {
+            "bpm": bpm,
+            "rmssd_ms": rmssd_ms,
+            "sdnn_ms": sdnn_ms,
+            "respiration_rpm": resp_rpm,
+            "sqi": sqi_payload,
+            "waveform": waveform,
+            "roi_polygons": roi_polygons_norm,
+            "face_detected": face_detected,
+            "buffer_seconds": round(float(buf_sec), 1),
+            "recording": self.recording,
+        }
+        if self.recording:
+            self._recorded_samples.append(
+                {
+                    "ts_sec": float(ts_sec),
+                    "bpm": bpm,
+                    "rmssd_ms": rmssd_ms,
+                    "sdnn_ms": sdnn_ms,
+                    "respiration_rpm": resp_rpm,
+                    "sqi_score": sqi_payload["score"],
+                    "sqi_label": sqi_payload["label"],
+                }
+            )
+        return payload
