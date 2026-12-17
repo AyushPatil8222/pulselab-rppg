@@ -1,0 +1,335 @@
+[
+  {
+    "ts_sec": 138.2385,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.37679999999702,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.434799999997,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.50169999999554,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.56659999999403,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.63109999999403,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.69839999999851,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.7655,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.82969999999554,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.89709999999403,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 138.96269999999552,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.02989999999852,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.16819999999552,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.2905,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.36159999999404,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.42719999999554,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.49279999999703,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.5668999999985,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.6235,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.6853999999985,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.75689999999852,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.82019999999554,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.8895,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 139.96169999999552,
+    "bpm": 85.9,
+    "rmssd_ms": 190.0,
+    "sdnn_ms": 145.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 32.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 140.08929999999702,
+    "bpm": 61.2,
+    "rmssd_ms": 110.6,
+    "sdnn_ms": 88.6,
+    "respiration_rpm": 6.2,
+    "sqi_score": 68.9,
+    "sqi_label": "FAIR"
+  },
+  {
+    "ts_sec": 141.60579999999703,
+    "bpm": 61.1,
+    "rmssd_ms": 197.2,
+    "sdnn_ms": 137.1,
+    "respiration_rpm": 6.2,
+    "sqi_score": 69.2,
+    "sqi_label": "FAIR"
+  },
+  {
+    "ts_sec": 143.45619999999553,
+    "bpm": 61.1,
+    "rmssd_ms": 197.2,
+    "sdnn_ms": 137.1,
+    "respiration_rpm": 6.2,
+    "sqi_score": 69.2,
+    "sqi_label": "FAIR"
+  },
+  {
+    "ts_sec": 143.58229999999702,
+    "bpm": 61.1,
+    "rmssd_ms": 197.2,
+    "sdnn_ms": 137.1,
+    "respiration_rpm": 6.2,
+    "sqi_score": 69.2,
+    "sqi_label": "FAIR"
+  },
+  {
+    "ts_sec": 143.65109999999405,
+    "bpm": 86.4,
+    "rmssd_ms": 103.6,
+    "sdnn_ms": 83.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 29.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 145.247,
+    "bpm": 86.4,
+    "rmssd_ms": 92.8,
+    "sdnn_ms": 76.7,
+    "respiration_rpm": 6.2,
+    "sqi_score": 29.1,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 147.0245,
+    "bpm": 86.4,
+    "rmssd_ms": 92.8,
+    "sdnn_ms": 76.7,
+    "respiration_rpm": 6.2,
+    "sqi_score": 29.1,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 147.15359999999404,
+    "bpm": 86.4,
+    "rmssd_ms": 92.8,
+    "sdnn_ms": 76.7,
+    "respiration_rpm": 6.2,
+    "sqi_score": 29.1,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 147.278,
+    "bpm": 86.5,
+    "rmssd_ms": 70.7,
+    "sdnn_ms": 64.1,
+    "respiration_rpm": 6.2,
+    "sqi_score": 28.1,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 149.45709999999403,
+    "bpm": 86.4,
+    "rmssd_ms": 116.4,
+    "sdnn_ms": 82.8,
+    "respiration_rpm": 6.2,
+    "sqi_score": 27.8,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 151.36809999999403,
+    "bpm": 86.2,
+    "rmssd_ms": 118.3,
+    "sdnn_ms": 84.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 27.4,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 154.37209999999405,
+    "bpm": 86.2,
+    "rmssd_ms": 118.3,
+    "sdnn_ms": 84.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 27.4,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 155.36609999999405,
+    "bpm": 85.5,
+    "rmssd_ms": 120.2,
+    "sdnn_ms": 72.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 31.2,
+    "sqi_label": "POOR"
+  }
+]

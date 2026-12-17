@@ -369,26 +369,41 @@ export function App() {
               />
               {!running && (
                 <div
-                  className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"
+                  className="absolute inset-0 flex flex-col items-center justify-center"
                   style={{
                     backgroundImage:
-                      'radial-gradient(circle at center, rgba(6,182,212,0.12) 0%, rgba(5,11,22,0.92) 65%), linear-gradient(rgba(34,211,238,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.05) 1px, transparent 1px)',
-                    backgroundSize: '100% 100%, 36px 36px, 36px 36px',
+                      'radial-gradient(circle at center, rgba(6,182,212,0.16) 0%, rgba(5,11,22,0.95) 68%), linear-gradient(rgba(34,211,238,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.06) 1px, transparent 1px)',
+                    backgroundSize: '100% 100%, 32px 32px, 32px 32px',
                   }}
                 >
-                  <div className="relative w-44 h-44 flex items-center justify-center">
+                  {/* Outer HUD corner frame */}
+                  <div className="absolute inset-4 pointer-events-none border border-cyan-500/15 rounded-xl" />
+
+                  <button
+                    onClick={startCamera}
+                    className="group relative w-56 h-56 flex items-center justify-center rounded-full focus:outline-none"
+                  >
                     <div
-                      className="absolute inset-0 rounded-full border border-cyan-400/30 border-dashed animate-spin"
-                      style={{ animationDuration: '18s' }}
+                      className="absolute inset-0 rounded-full border-2 border-cyan-400/40 border-dashed animate-spin"
+                      style={{ animationDuration: '20s' }}
                     />
-                    <div className="absolute inset-4 rounded-full border border-emerald-400/35" />
-                    <div className="text-center">
-                      <div className="text-[11px] font-mono tracking-[0.25em] text-cyan-300">
+                    <div
+                      className="absolute inset-3 rounded-full border border-emerald-400/40 border-dotted animate-spin"
+                      style={{ animationDuration: '12s', animationDirection: 'reverse' }}
+                    />
+                    <div className="absolute inset-6 rounded-full bg-cyan-500/10 border border-cyan-300/40 group-hover:bg-cyan-500/20 group-hover:scale-105 transition shadow-[0_0_35px_rgba(34,211,238,0.25)]" />
+                    <div className="relative text-center px-4">
+                      <div className="text-[11px] font-mono tracking-[0.28em] text-cyan-300">
                         OPTICAL rPPG
                       </div>
-                      <div className="text-xs text-slate-400 mt-1">Click Start Camera</div>
+                      <div className="text-sm font-bold text-white mt-1 tracking-wide">
+                        INITIATE SCAN
+                      </div>
+                      <div className="text-[10px] font-mono text-emerald-400 mt-1">
+                        30 Hz • FULL-FACE ROI
+                      </div>
                     </div>
-                  </div>
+                  </button>
                 </div>
               )}
               <canvas
@@ -439,9 +454,38 @@ export function App() {
                 </div>
               </div>
 
+              {/* Top-Left Floating HUD: System Pipeline Status */}
+              <div className="hidden lg:flex flex-col gap-2 absolute left-3 top-14 w-64 z-10 pointer-events-none">
+                <div className="rounded-xl border border-cyan-400/30 bg-slate-950/60 backdrop-blur-md p-3 shadow-[0_0_20px_rgba(6,182,212,0.12)]">
+                  <div className="text-[10px] font-mono uppercase tracking-widest text-cyan-300 mb-2">
+                    Pipeline Telemetry
+                  </div>
+                  <div className="space-y-1.5 text-[11px] font-mono">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">FACE LOCK</span>
+                      <span className={telemetry.face_detected ? 'text-emerald-400' : 'text-slate-400'}>
+                        {running ? (telemetry.face_detected ? 'LOCKED' : 'SEARCHING') : 'IDLE'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">ESTIMATOR</span>
+                      <span className="text-cyan-300">POS + CHROM</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">PASSBAND</span>
+                      <span className="text-cyan-300">0.75–2.5 Hz</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">SAMPLING</span>
+                      <span className="text-emerald-400">30.0 Hz</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Left Floating HUD: BVP Waveform + PSD Spectrum */}
               <div className="hidden md:flex flex-col gap-3 absolute left-3 bottom-3 w-80 z-10 pointer-events-none">
-                <div className="rounded-2xl border border-cyan-400/25 bg-slate-950/55 backdrop-blur-md p-3.5 shadow-lg">
+                <div className="rounded-2xl border border-cyan-400/35 bg-slate-950/60 backdrop-blur-md p-3.5 shadow-[0_0_24px_rgba(6,182,212,0.14)]">
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[10px] font-semibold uppercase tracking-widest text-cyan-300">
                       Pulse Waveform (BVP)
