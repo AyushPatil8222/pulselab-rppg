@@ -248,13 +248,16 @@ class LiveSessionProcessor:
                 else:
                     bpm = round(float(raw_hr), 1)
 
-            hrv = compute_hrv_metrics(best_bvp, fps=target_fps)
+            trim = min(int(round(0.8 * target_fps)), best_bvp.size // 6)
+            clean_bvp = best_bvp[:-trim] if trim > 0 else best_bvp
+
+            hrv = compute_hrv_metrics(clean_bvp, fps=target_fps)
             rmssd_ms = hrv["rmssd_ms"]
             sdnn_ms = hrv["sdnn_ms"]
             resp_rpm = estimate_respiration_rate(rgb_arr[:, 1], fps=target_fps)
 
             sqi_feat = compute_window_sqi_features(
-                bvp=best_bvp,
+                bvp=clean_bvp,
                 fps=target_fps,
                 hr_pos=hr_pos,
                 hr_neural=hr_chrom,
@@ -270,7 +273,7 @@ class LiveSessionProcessor:
                 "reasons": list(sqi_res.reasons),
             }
 
-            tail = best_bvp[-min(180, best_bvp.size) :]
+            tail = clean_bvp[-min(180, clean_bvp.size) :]
             std = float(np.std(tail))
             if std > 1e-10:
                 tail = (tail - np.mean(tail)) / std

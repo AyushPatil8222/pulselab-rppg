@@ -333,176 +333,231 @@ export function App() {
           {tab === 'calibration' ? (
             <CalibrationView currentCameraBpm={isPoor || isBuffering ? null : telemetry.bpm} />
           ) : (
-            <>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-7 rounded-2xl border border-cyan-500/20 bg-white/90 dark:bg-slate-900/75 backdrop-blur-md p-4 space-y-3 shadow-lg shadow-cyan-950/10">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          running ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
-                        }`}
-                      />
-                      <span className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-cyan-300/80">
-                        Biometric Face Mesh Feed
-                      </span>
-                    </div>
-                    <div className="flex gap-2">
-                      {!running ? (
-                        <button
-                          onClick={startCamera}
-                          className="rounded-lg bg-gradient-to-r from-cyan-500 to-emerald-500 hover:brightness-110 text-slate-950 px-4 py-1.5 text-sm font-semibold shadow-md shadow-cyan-500/20"
-                        >
-                          Start Camera
-                        </button>
-                      ) : (
-                        <button
-                          onClick={stopCamera}
-                          className="rounded-lg bg-slate-700 hover:bg-slate-600 text-white px-4 py-1.5 text-sm font-medium"
-                        >
-                          Stop Camera
-                        </button>
-                      )}
-                      <button
-                        onClick={toggleRecord}
-                        disabled={!running}
-                        className={`rounded-lg px-3.5 py-1.5 text-sm font-medium disabled:opacity-40 ${
-                          recording
-                            ? 'bg-rose-600 text-white animate-pulse'
-                            : 'border border-cyan-500/30 hover:bg-cyan-500/10'
-                        }`}
-                      >
-                        {recording ? 'Stop Record' : 'Record'}
-                      </button>
-                    </div>
-                  </div>
+            <div className="relative w-full h-[calc(100vh-145px)] min-h-[540px] rounded-2xl overflow-hidden border border-cyan-500/30 bg-slate-950 shadow-2xl shadow-cyan-950/30">
+              {/* Full-bleed live camera + Face Mesh HUD canvas */}
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+              <canvas
+                ref={overlayRef}
+                className="absolute inset-0 w-full h-full pointer-events-none"
+              />
 
-                  <div className="relative aspect-video bg-slate-950 rounded-xl overflow-hidden border border-cyan-500/20">
-                    <video ref={videoRef} muted playsInline className="w-full h-full object-cover" />
-                    <canvas
-                      ref={overlayRef}
-                      className="absolute inset-0 w-full h-full pointer-events-none"
-                    />
-                  </div>
-                  {savedPath && (
-                    <p className="text-xs font-mono text-emerald-400">
-                      Saved local recording: {savedPath}
-                    </p>
-                  )}
+              {/* Top HUD Bar */}
+              <div className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-cyan-400/25 bg-slate-950/60 backdrop-blur-md px-3 py-1.5 text-xs text-cyan-200">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      running ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
+                    }`}
+                  />
+                  <span className="font-mono tracking-wider">
+                    {running ? `LIVE • BUFFER ${bufSec.toFixed(1)}s` : 'STANDBY'}
+                  </span>
                 </div>
 
-                <div className="lg:col-span-5 flex flex-col gap-4">
-                  <div className="rounded-2xl border border-cyan-500/20 bg-white/90 dark:bg-slate-900/75 backdrop-blur-md p-5 shadow-lg shadow-cyan-950/10 flex items-center justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-cyan-300/80 mb-2">
-                        Cardiac Telemetry
-                      </div>
+                <div className="pointer-events-auto flex items-center gap-2">
+                  {!running ? (
+                    <button
+                      onClick={startCamera}
+                      className="rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:brightness-110 text-slate-950 px-4 py-1.5 text-sm font-semibold shadow-lg shadow-cyan-500/25"
+                    >
+                      Start Camera
+                    </button>
+                  ) : (
+                    <button
+                      onClick={stopCamera}
+                      className="rounded-xl border border-white/15 bg-slate-900/75 hover:bg-slate-800 text-white backdrop-blur-md px-4 py-1.5 text-sm font-medium"
+                    >
+                      Stop Camera
+                    </button>
+                  )}
+                  <button
+                    onClick={toggleRecord}
+                    disabled={!running}
+                    className={`rounded-xl px-3.5 py-1.5 text-sm font-medium backdrop-blur-md disabled:opacity-40 ${
+                      recording
+                        ? 'bg-rose-600/90 text-white animate-pulse'
+                        : 'border border-cyan-400/30 bg-slate-950/60 text-cyan-100 hover:bg-cyan-500/20'
+                    }`}
+                  >
+                    {recording ? 'Stop Record' : 'Record'}
+                  </button>
+                </div>
+              </div>
 
-                      {!running ? (
-                        <div className="text-sm text-slate-400">
-                          Click <strong>Start Camera</strong> to begin local pulse estimation.
-                        </div>
-                      ) : isBuffering ? (
-                        <div>
-                          <div className="text-lg font-semibold text-sky-400">
-                            Calibrating Signal...
-                          </div>
-                          <p className="text-xs text-slate-400 mt-1">
-                            Collecting frames ({bufSec.toFixed(1)}s / 4.0s). Hold still.
-                          </p>
-                        </div>
-                      ) : isPoor ? (
-                        <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-rose-400">
-                          <div className="text-sm font-bold">Unreliable Signal (POOR)</div>
-                          <p className="text-xs mt-0.5">
-                            Hold still, face front light. Reading suppressed.
-                          </p>
-                          {telemetry.sqi.reasons.length > 0 && (
-                            <p className="text-[11px] mt-1 opacity-80">
-                              {telemetry.sqi.reasons.join(' • ')}
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <div>
-                          <div className="text-5xl font-bold tracking-tight tabular-nums bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
-                            {telemetry.bpm ?? '--'}
-                            <span className="text-base font-normal text-slate-400 ml-1.5">BPM</span>
-                          </div>
-                          <div className="text-xs text-emerald-400 mt-1 font-mono">
-                            SQI {telemetry.sqi.label} • LOCKED
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <RadialGauge
-                      value={
-                        isBuffering
-                          ? Math.round((bufSec / 4.0) * 100)
-                          : Math.round(telemetry.sqi.score)
-                      }
-                      label={
-                        isBuffering
-                          ? `${Math.min(100, Math.round((bufSec / 4.0) * 100))}%`
-                          : `${Math.round(telemetry.sqi.score)}%`
-                      }
-                      sublabel={isBuffering ? 'BUFFER' : telemetry.sqi.label}
-                      colorClass={
-                        isBuffering
-                          ? 'text-sky-400'
-                          : isPoor
-                            ? 'text-rose-400'
-                            : 'text-emerald-400'
-                      }
-                      strokeColor={sqiStroke}
+              {/* Left Floating HUD: BVP Waveform + PSD Spectrum */}
+              <div className="hidden md:flex flex-col gap-3 absolute left-3 bottom-3 w-80 z-10 pointer-events-none">
+                <div className="rounded-2xl border border-cyan-400/25 bg-slate-950/55 backdrop-blur-md p-3.5 shadow-lg">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-widest text-cyan-300">
+                      Pulse Waveform (BVP)
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      {telemetry.waveform.length > 0 ? `${telemetry.waveform.length} pts` : 'WAIT'}
+                    </span>
+                  </div>
+                  <svg viewBox="0 0 300 72" className="w-full h-16 overflow-visible">
+                    <line
+                      x1={0}
+                      y1={36}
+                      x2={300}
+                      y2={36}
+                      stroke="rgba(148,163,184,0.2)"
+                      strokeDasharray="3 3"
                     />
+                    {telemetry.waveform.length > 1 && (
+                      <path
+                        d={telemetry.waveform
+                          .map((v, i) => {
+                            const x = (i / (telemetry.waveform.length - 1)) * 300;
+                            const c = Math.max(-3, Math.min(3, v));
+                            const y = 66 - ((c + 3) / 6) * 60;
+                            return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+                          })
+                          .join(' ')}
+                        fill="none"
+                        stroke={isPoor || isBuffering ? '#f59e0b' : '#22d3ee'}
+                        strokeWidth={2}
+                        style={{
+                          filter: `drop-shadow(0 0 5px ${
+                            isPoor || isBuffering ? '#f59e0b' : '#22d3ee'
+                          })`,
+                        }}
+                      />
+                    )}
+                  </svg>
+                </div>
+
+                <div className="rounded-2xl border border-cyan-400/25 bg-slate-950/55 backdrop-blur-md p-3.5 shadow-lg">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-widest text-cyan-300">
+                      PSD Spectrum
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">0.75–2.5 Hz</span>
+                  </div>
+                  <div className="h-14 flex items-end gap-1">
+                    {(telemetry.spectrum && telemetry.spectrum.length > 0
+                      ? telemetry.spectrum
+                      : Array.from({ length: 24 }, () => 0.08)
+                    ).map((val, idx) => (
+                      <div
+                        key={idx}
+                        className="flex-1 rounded-t transition-all duration-300"
+                        style={{
+                          height: `${Math.max(8, Math.round(val * 100))}%`,
+                          background:
+                            val > 0.75
+                              ? 'linear-gradient(to top, #06b6d4, #34d399)'
+                              : 'rgba(34, 211, 238, 0.38)',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Floating HUD: BPM + SQI Ring + HRV/Resp */}
+              <div className="flex flex-col gap-3 absolute right-3 bottom-3 w-80 max-w-[calc(100%-1.5rem)] z-10 pointer-events-none">
+                <div className="rounded-2xl border border-cyan-400/25 bg-slate-950/60 backdrop-blur-md p-4 shadow-lg flex items-center justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-widest text-cyan-300 mb-1">
+                      Cardiac Telemetry
+                    </div>
+                    {!running ? (
+                      <div className="text-xs text-slate-300">
+                        Click <strong>Start Camera</strong> to lock onto face.
+                      </div>
+                    ) : isBuffering ? (
+                      <div>
+                        <div className="text-sm font-semibold text-sky-400">Calibrating...</div>
+                        <div className="text-[11px] text-slate-300 mt-0.5">
+                          {bufSec.toFixed(1)}s / 4.0s
+                        </div>
+                      </div>
+                    ) : isPoor ? (
+                      <div className="text-rose-400">
+                        <div className="text-xs font-bold">POOR SIGNAL — SUPPRESSED</div>
+                        <div className="text-[11px] opacity-85 mt-0.5">
+                          Hold still & face front light
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="text-4xl font-bold tracking-tight tabular-nums bg-gradient-to-r from-cyan-300 to-emerald-400 bg-clip-text text-transparent">
+                          {telemetry.bpm ?? '--'}
+                          <span className="text-sm font-normal text-slate-300 ml-1">BPM</span>
+                        </div>
+                        <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
+                          SQI {telemetry.sqi.label} • LOCKED
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="rounded-2xl border border-cyan-500/20 bg-white/90 dark:bg-slate-900/75 backdrop-blur-md p-4">
-                      <div className="text-[11px] uppercase tracking-wider text-slate-400">
-                        RMSSD
-                      </div>
-                      <div className="text-2xl font-bold mt-1 tabular-nums text-cyan-400">
-                        {isPoor || isBuffering || telemetry.rmssd_ms === null
-                          ? '--'
-                          : `${telemetry.rmssd_ms}`}
-                        <span className="text-xs font-normal text-slate-400 ml-1">ms</span>
-                      </div>
+                  <RadialGauge
+                    value={
+                      isBuffering
+                        ? Math.round((bufSec / 4.0) * 100)
+                        : Math.round(telemetry.sqi.score)
+                    }
+                    label={
+                      isBuffering
+                        ? `${Math.min(100, Math.round((bufSec / 4.0) * 100))}%`
+                        : `${Math.round(telemetry.sqi.score)}%`
+                    }
+                    sublabel={isBuffering ? 'BUF' : telemetry.sqi.label}
+                    colorClass={
+                      isBuffering
+                        ? 'text-sky-400'
+                        : isPoor
+                          ? 'text-rose-400'
+                          : 'text-emerald-400'
+                    }
+                    strokeColor={sqiStroke}
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl border border-cyan-400/25 bg-slate-950/60 backdrop-blur-md p-2.5 text-center">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400">RMSSD</div>
+                    <div className="text-base font-bold tabular-nums text-cyan-300 mt-0.5">
+                      {isPoor || isBuffering || telemetry.rmssd_ms === null
+                        ? '--'
+                        : `${telemetry.rmssd_ms}`}
+                      <span className="text-[10px] font-normal text-slate-400 ml-0.5">ms</span>
                     </div>
-                    <div className="rounded-2xl border border-cyan-500/20 bg-white/90 dark:bg-slate-900/75 backdrop-blur-md p-4">
-                      <div className="text-[11px] uppercase tracking-wider text-slate-400">
-                        SDNN
-                      </div>
-                      <div className="text-2xl font-bold mt-1 tabular-nums text-cyan-400">
-                        {isPoor || isBuffering || telemetry.sdnn_ms === null
-                          ? '--'
-                          : `${telemetry.sdnn_ms}`}
-                        <span className="text-xs font-normal text-slate-400 ml-1">ms</span>
-                      </div>
+                  </div>
+                  <div className="rounded-xl border border-cyan-400/25 bg-slate-950/60 backdrop-blur-md p-2.5 text-center">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400">SDNN</div>
+                    <div className="text-base font-bold tabular-nums text-cyan-300 mt-0.5">
+                      {isPoor || isBuffering || telemetry.sdnn_ms === null
+                        ? '--'
+                        : `${telemetry.sdnn_ms}`}
+                      <span className="text-[10px] font-normal text-slate-400 ml-0.5">ms</span>
                     </div>
-                    <div className="rounded-2xl border border-cyan-500/20 bg-white/90 dark:bg-slate-900/75 backdrop-blur-md p-4">
-                      <div className="text-[11px] uppercase tracking-wider text-slate-400">
-                        Resp. Rate
-                      </div>
-                      <div className="text-2xl font-bold mt-1 tabular-nums text-emerald-400">
-                        {isPoor || isBuffering || telemetry.respiration_rpm === null
-                          ? '--'
-                          : `${telemetry.respiration_rpm}`}
-                        <span className="text-xs font-normal text-slate-400 ml-1">rpm</span>
-                      </div>
+                  </div>
+                  <div className="rounded-xl border border-cyan-400/25 bg-slate-950/60 backdrop-blur-md p-2.5 text-center">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-400">Resp</div>
+                    <div className="text-base font-bold tabular-nums text-emerald-400 mt-0.5">
+                      {isPoor || isBuffering || telemetry.respiration_rpm === null
+                        ? '--'
+                        : `${telemetry.respiration_rpm}`}
+                      <span className="text-[10px] font-normal text-slate-400 ml-0.5">rpm</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <WaveformChart
-                samples={telemetry.waveform}
-                spectrum={telemetry.spectrum ?? []}
-                isPoor={isPoor || isBuffering}
-              />
-            </>
+              {savedPath && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-lg bg-slate-950/80 border border-emerald-500/40 px-3 py-1 text-xs font-mono text-emerald-400">
+                  Saved: {savedPath}
+                </div>
+              )}
+            </div>
           )}
         </main>
 
