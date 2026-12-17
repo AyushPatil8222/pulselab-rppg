@@ -237,15 +237,15 @@ export function App() {
     if (pts.length === 0) return;
 
     const isPoorColor = telemetry.sqi.label === 'POOR' && telemetry.buffer_seconds >= 4.0;
-    const lineColor = isPoorColor ? 'rgba(245, 158, 11, 0.75)' : 'rgba(103, 232, 249, 0.72)';
-    const nodeColor = isPoorColor ? '#fbbf24' : '#a5f3fc';
+    const lineColor = isPoorColor ? 'rgba(245, 158, 11, 0.78)' : 'rgba(125, 211, 252, 0.8)';
+    const nodeColor = isPoorColor ? '#fbbf24' : '#bae6fd';
 
     // Geometric biometric constellation lines
     ctx.save();
     ctx.strokeStyle = lineColor;
-    ctx.lineWidth = 1.25;
-    ctx.shadowColor = isPoorColor ? '#f59e0b' : '#06b6d4';
-    ctx.shadowBlur = 6;
+    ctx.lineWidth = 1.3;
+    ctx.shadowColor = isPoorColor ? '#f59e0b' : '#38bdf8';
+    ctx.shadowBlur = 8;
     ctx.beginPath();
     for (const [i, j] of HUD_EDGES) {
       const p1 = pts[i];
@@ -279,10 +279,10 @@ export function App() {
     const x1 = maxX * canvas.width + 14;
     const y1 = maxY * canvas.height + 14;
     const b = 22;
-    ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#34d399';
+    ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#38bdf8';
     ctx.lineWidth = 2.5;
-    ctx.shadowColor = isPoorColor ? '#f59e0b' : '#10b981';
-    ctx.shadowBlur = 10;
+    ctx.shadowColor = isPoorColor ? '#f59e0b' : '#0ea5e9';
+    ctx.shadowBlur = 12;
     ctx.beginPath();
     ctx.moveTo(x0, y0 + b); ctx.lineTo(x0, y0); ctx.lineTo(x0 + b, y0);
     ctx.moveTo(x1 - b, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + b);
@@ -294,9 +294,9 @@ export function App() {
     const phase = (performance.now() / 1800) % 1;
     const scanY = y0 + phase * (y1 - y0);
     const grad = ctx.createLinearGradient(x0, scanY, x1, scanY);
-    grad.addColorStop(0, 'rgba(34, 211, 238, 0)');
-    grad.addColorStop(0.5, isPoorColor ? 'rgba(245, 158, 11, 0.75)' : 'rgba(34, 211, 238, 0.85)');
-    grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    grad.addColorStop(0.5, isPoorColor ? 'rgba(245, 158, 11, 0.8)' : 'rgba(125, 211, 252, 0.95)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.strokeStyle = grad;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -355,42 +355,42 @@ export function App() {
   const isBuffering = running && bufSec < 4.0;
   const isPoor = running && !isBuffering && telemetry.sqi.label === 'POOR';
   const sqiStroke = !running
-    ? '#22d3ee'
+    ? '#38bdf8'
     : isBuffering
-      ? '#38bdf8'
+      ? '#60a5fa'
       : telemetry.sqi.label === 'GOOD'
-        ? '#10b981'
+        ? '#38bdf8'
         : telemetry.sqi.label === 'FAIR'
           ? '#f59e0b'
           : '#f43f5e';
 
   return (
     <div className={dark ? 'dark' : ''}>
-      <div className="min-h-screen flex flex-col bg-slate-100 dark:bg-[#050b16] text-slate-900 dark:text-slate-100 selection:bg-cyan-500/30">
-        <header className="border-b border-cyan-500/20 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md sticky top-0 z-20">
+      <div className="min-h-screen flex flex-col bg-slate-100 dark:bg-[#020b1c] text-slate-900 dark:text-sky-50 selection:bg-sky-500/30">
+        <header className="border-b border-sky-400/25 bg-white/80 dark:bg-[#031026]/85 backdrop-blur-md sticky top-0 z-20 shadow-[0_4px_24px_rgba(14,165,233,0.12)]">
           <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-cyan-400 to-emerald-500 flex items-center justify-center text-slate-950 font-black text-sm shadow-md shadow-cyan-500/30">
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-sky-400 via-blue-500 to-cyan-300 flex items-center justify-center text-slate-950 font-black text-sm shadow-[0_0_18px_rgba(56,189,248,0.55)]">
                 P
               </div>
               <div>
-                <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+                <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-sky-300 via-blue-400 to-cyan-300 bg-clip-text text-transparent">
                   PulseLab
                 </span>
-                <span className="ml-2.5 text-[11px] font-mono px-2 py-0.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-300">
+                <span className="ml-2.5 text-[11px] font-mono px-2 py-0.5 rounded-full border border-sky-400/35 bg-sky-500/10 text-sky-600 dark:text-sky-300">
                   ON-DEVICE • ZERO UPLOAD
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <div className="flex items-center rounded-xl border border-cyan-500/30 bg-slate-900/50 dark:bg-slate-950/70 p-1 backdrop-blur-md">
+              <div className="flex items-center rounded-xl border border-sky-400/35 bg-slate-900/50 dark:bg-[#04142e]/80 p-1 backdrop-blur-md">
                 <button
                   onClick={() => setTab('live')}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition ${
                     tab === 'live'
-                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-[0_0_14px_rgba(34,211,238,0.3)]'
-                      : 'text-slate-400 hover:text-cyan-200 border border-transparent'
+                      ? 'bg-sky-500/25 text-sky-200 border border-sky-400/60 shadow-[0_0_16px_rgba(56,189,248,0.4)]'
+                      : 'text-slate-400 hover:text-sky-200 border border-transparent'
                   }`}
                 >
                   Live HUD
@@ -399,8 +399,8 @@ export function App() {
                   onClick={() => setTab('calibration')}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition ${
                     tab === 'calibration'
-                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-[0_0_14px_rgba(34,211,238,0.3)]'
-                      : 'text-slate-400 hover:text-cyan-200 border border-transparent'
+                      ? 'bg-sky-500/25 text-sky-200 border border-sky-400/60 shadow-[0_0_16px_rgba(56,189,248,0.4)]'
+                      : 'text-slate-400 hover:text-sky-200 border border-transparent'
                   }`}
                 >
                   Calibration
@@ -408,7 +408,7 @@ export function App() {
               </div>
               <button
                 onClick={() => setDark((d) => !d)}
-                className="px-3 py-2 rounded-xl border border-cyan-500/30 bg-slate-900/40 dark:bg-slate-950/70 text-xs font-mono uppercase tracking-wider text-cyan-300 hover:bg-cyan-500/15 hover:border-cyan-400/50 transition shadow-[0_0_12px_rgba(6,182,212,0.12)]"
+                className="px-3 py-2 rounded-xl border border-sky-400/35 bg-slate-900/40 dark:bg-[#04142e]/80 text-xs font-mono uppercase tracking-wider text-sky-300 hover:bg-sky-500/20 hover:border-sky-300/60 transition shadow-[0_0_14px_rgba(56,189,248,0.18)]"
               >
                 {dark ? '☀ Light' : '☾ Dark'}
               </button>
@@ -417,7 +417,7 @@ export function App() {
         </header>
 
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-4">
-          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between">
+          <div className="rounded-xl border border-sky-400/25 bg-sky-500/10 px-4 py-2 text-xs text-sky-700 dark:text-sky-200/90 flex items-center justify-between">
             <span>
               Privacy: All video processing runs locally on your machine. Nothing is uploaded or
               stored unless you press Record.
@@ -439,7 +439,7 @@ export function App() {
           <div
             className={
               tab === 'live'
-                ? 'relative w-full h-[calc(100vh-145px)] min-h-[540px] rounded-2xl overflow-hidden border border-cyan-500/30 bg-slate-950 shadow-2xl shadow-cyan-950/30'
+                ? 'relative w-full h-[calc(100vh-145px)] min-h-[540px] rounded-2xl overflow-hidden border border-sky-400/35 bg-[#031026] shadow-[0_0_45px_rgba(14,165,233,0.22)]'
                 : 'hidden'
             }
           >
@@ -515,34 +515,34 @@ export function App() {
                   className="absolute inset-0 flex flex-col items-center justify-center"
                   style={{
                     backgroundImage:
-                      'radial-gradient(circle at center, rgba(6,182,212,0.16) 0%, rgba(5,11,22,0.95) 68%), linear-gradient(rgba(34,211,238,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.06) 1px, transparent 1px)',
-                    backgroundSize: '100% 100%, 32px 32px, 32px 32px',
+                      'radial-gradient(circle at center, rgba(14,165,233,0.26) 0%, rgba(2,11,28,0.96) 70%), linear-gradient(rgba(56,189,248,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.08) 1px, transparent 1px)',
+                    backgroundSize: '100% 100%, 28px 28px, 28px 28px',
                   }}
                 >
                   {/* Outer HUD corner frame */}
-                  <div className="absolute inset-4 pointer-events-none border border-cyan-500/15 rounded-xl" />
+                  <div className="absolute inset-4 pointer-events-none border border-sky-400/20 rounded-xl" />
 
                   <button
                     onClick={startCamera}
-                    className="group relative w-56 h-56 flex items-center justify-center rounded-full focus:outline-none"
+                    className="group relative w-60 h-60 flex items-center justify-center rounded-full focus:outline-none"
                   >
                     <div
-                      className="absolute inset-0 rounded-full border-2 border-cyan-400/40 border-dashed animate-spin"
+                      className="absolute inset-0 rounded-full border-2 border-sky-400/50 border-dashed animate-spin"
                       style={{ animationDuration: '20s' }}
                     />
                     <div
-                      className="absolute inset-3 rounded-full border border-emerald-400/40 border-dotted animate-spin"
+                      className="absolute inset-3 rounded-full border border-blue-400/50 border-dotted animate-spin"
                       style={{ animationDuration: '12s', animationDirection: 'reverse' }}
                     />
-                    <div className="absolute inset-6 rounded-full bg-cyan-500/10 border border-cyan-300/40 group-hover:bg-cyan-500/20 group-hover:scale-105 transition shadow-[0_0_35px_rgba(34,211,238,0.25)]" />
+                    <div className="absolute inset-6 rounded-full bg-sky-500/15 border border-sky-300/60 group-hover:bg-sky-500/25 group-hover:scale-105 transition shadow-[0_0_45px_rgba(56,189,248,0.4)]" />
                     <div className="relative text-center px-4">
-                      <div className="text-[11px] font-mono tracking-[0.28em] text-cyan-300">
+                      <div className="text-[11px] font-mono tracking-[0.28em] text-sky-300">
                         OPTICAL rPPG
                       </div>
                       <div className="text-sm font-bold text-white mt-1 tracking-wide">
                         INITIATE SCAN
                       </div>
-                      <div className="text-[10px] font-mono text-emerald-400 mt-1">
+                      <div className="text-[10px] font-mono text-sky-300/90 mt-1">
                         30 Hz • FULL-FACE ROI
                       </div>
                     </div>

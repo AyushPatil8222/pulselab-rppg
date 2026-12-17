@@ -24,15 +24,15 @@ export const WaveformChart: React.FC<WaveformChartProps> = ({ samples, spectrum,
       .join(' ');
   }, [samples]);
 
-  const stroke = isPoor ? '#f59e0b' : '#22d3ee';
+  const stroke = isPoor ? '#f59e0b' : '#38bdf8';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <div className="lg:col-span-8 rounded-2xl border border-cyan-500/20 bg-white/90 dark:bg-slate-900/75 backdrop-blur-md p-4 shadow-lg shadow-cyan-950/10">
+      <div className="lg:col-span-8 rounded-2xl border border-sky-400/30 bg-white/90 dark:bg-[#06152e]/80 backdrop-blur-md p-4 shadow-[0_0_25px_rgba(56,189,248,0.14)]">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-cyan-300/80">
+            <span className="h-2 w-2 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_#38bdf8]" />
+            <span className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-sky-300/90">
               Photoplethysmogram (BVP)
             </span>
           </div>
@@ -64,12 +64,12 @@ export const WaveformChart: React.FC<WaveformChartProps> = ({ samples, spectrum,
         </svg>
       </div>
 
-      <div className="lg:col-span-4 rounded-2xl border border-cyan-500/20 bg-white/90 dark:bg-slate-900/75 backdrop-blur-md p-4 shadow-lg shadow-cyan-950/10 flex flex-col justify-between">
+      <div className="lg:col-span-4 rounded-2xl border border-sky-400/30 bg-white/90 dark:bg-[#06152e]/80 backdrop-blur-md p-4 shadow-[0_0_25px_rgba(56,189,248,0.14)] flex flex-col justify-between">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-cyan-300/80">
+          <span className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-sky-300/90">
             PSD Spectrum (0.75–2.5 Hz)
           </span>
-          <span className="text-[10px] font-mono text-slate-400">45–150 BPM</span>
+          <span className="text-[10px] font-mono text-sky-300/70">45–150 BPM</span>
         </div>
         <div className="h-28 flex items-end gap-1 pt-2">
           {(spectrum.length > 0 ? spectrum : Array.from({ length: 24 }, () => 0.06)).map(
@@ -81,9 +81,9 @@ export const WaveformChart: React.FC<WaveformChartProps> = ({ samples, spectrum,
                   height: `${Math.max(6, Math.round(val * 100))}%`,
                   background:
                     val > 0.75
-                      ? 'linear-gradient(to top, #06b6d4, #34d399)'
-                      : 'rgba(34, 211, 238, 0.35)',
-                  boxShadow: val > 0.75 ? '0 0 8px rgba(52, 211, 153, 0.6)' : 'none',
+                      ? 'linear-gradient(to top, #0284c7, #38bdf8, #7dd3fc)'
+                      : 'rgba(56, 189, 248, 0.32)',
+                  boxShadow: val > 0.75 ? '0 0 10px rgba(56, 189, 248, 0.7)' : 'none',
                 }}
               />
             ),
