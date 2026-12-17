@@ -19,6 +19,9 @@ export interface TelemetryPayload {
   face_detected: boolean;
   buffer_seconds: number;
   recording: boolean;
+  mode?: 'classical' | 'neural';
+  neural_ready?: boolean;
+  neural_loading?: boolean;
 }
 
 export interface CalibrationEntry {

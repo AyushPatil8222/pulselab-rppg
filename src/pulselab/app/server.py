@@ -6,7 +6,7 @@ import base64
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import cv2
 import mediapipe as mp
@@ -18,6 +18,12 @@ from pydantic import BaseModel, Field
 from starlette.websockets import WebSocketState
 
 from pulselab.app.session import LiveSessionProcessor
+
+
+class ModeIn(BaseModel):
+    """Estimator mode switch request."""
+
+    mode: Literal["classical", "neural"]
 
 
 class FrameIn(BaseModel):
@@ -106,6 +112,10 @@ def create_app(
     def stop_record() -> dict[str, Any]:
         saved_path = get_processor().stop_recording()
         return {"recording": False, "saved_path": str(saved_path) if saved_path else None}
+
+    @app.post("/api/mode")
+    def set_mode(payload: ModeIn) -> dict[str, Any]:
+        return get_processor().set_mode(payload.mode)
 
     @app.post("/api/frame")
     def process_frame_http(payload: FrameIn) -> dict[str, Any]:

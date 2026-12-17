@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
+import cv2
 import mediapipe as mp
 import numpy as np
 from scipy.signal import detrend as scipy_detrend
 
 from pulselab.app.physiology import compute_hrv_metrics, estimate_respiration_rate
 from pulselab.methods.classical import chrom_rppg, pos_rppg
+from pulselab.methods.neural import OpenRPPGWrapper
 from pulselab.metrics import estimate_hr_welch
 from pulselab.roi import (
     EXCLUDE_POLYGONS,
@@ -51,13 +54,40 @@ class LiveSessionProcessor:
 
         self._ts: deque[float] = deque()
         self._rgb: deque[np.ndarray] = deque()
+        self._faces: deque[np.ndarray] = deque()
         self._conf: deque[float] = deque()
         self._centers: deque[np.ndarray] = deque()
+
+        self.mode: Literal["classical", "neural"] = "classical"
+        self._neural_wrapper = OpenRPPGWrapper()
+        self._neural_loading: bool = False
+        self._neural_ready: bool = False
+        self._neural_lock = threading.Lock()
 
         self.recording: bool = False
         self._recorded_samples: list[dict[str, Any]] = []
         self._last_metrics_ts: float = -1e9
         self._cached_metrics: dict[str, Any] = self._empty_metrics()
+
+    def set_mode(self, mode: Literal["classical", "neural"]) -> dict[str, Any]:
+        """Switch live estimator between 'classical' (POS+CHROM) and 'neural' (FacePhys)."""
+        self.mode = mode
+        if mode == "neural" and not self._neural_ready and not self._neural_loading:
+            self._neural_loading = True
+
+            def _warmup() -> None:
+                try:
+                    self._neural_wrapper.get_model("FacePhys.rlap")
+                    self._neural_ready = True
+                finally:
+                    self._neural_loading = False
+
+            threading.Thread(target=_warmup, daemon=True).start()
+        return {
+            "mode": self.mode,
+            "neural_ready": self._neural_ready,
+            "neural_loading": self._neural_loading,
+        }
 
     @staticmethod
     def _empty_metrics() -> dict[str, Any]:
@@ -79,6 +109,7 @@ class LiveSessionProcessor:
         """Clear rolling buffers when a new camera session starts."""
         self._ts.clear()
         self._rgb.clear()
+        self._faces.clear()
         self._conf.clear()
         self._centers.clear()
         self._last_metrics_ts = -1e9
@@ -174,14 +205,29 @@ class LiveSessionProcessor:
         if mean_rgb is None:
             mean_rgb = self._rgb[-1].copy() if self._rgb else np.zeros(3, dtype=np.float64)
 
+        # Store 128x128 face crop (or resized frame) for optional FacePhys neural mode
+        if result.face_landmarks:
+            xs_lm = [lm.x for lm in result.face_landmarks[0]]
+            ys_lm = [lm.y for lm in result.face_landmarks[0]]
+            x0 = max(0, int(min(xs_lm) * w) - 8)
+            y0 = max(0, int(min(ys_lm) * h) - 8)
+            x1 = min(w, int(max(xs_lm) * w) + 8)
+            y1 = min(h, int(max(ys_lm) * h) + 8)
+            crop = frame_rgb[y0:y1, x0:x1] if (x1 > x0 and y1 > y0) else frame_rgb
+        else:
+            crop = frame_rgb
+        face_128 = cv2.resize(crop, (128, 128), interpolation=cv2.INTER_AREA)
+
         self._ts.append(float(ts_sec))
         self._rgb.append(mean_rgb)
+        self._faces.append(face_128)
         self._conf.append(conf)
         self._centers.append(center)
 
         while len(self._ts) > 2 and (self._ts[-1] - self._ts[0]) > self._max_buffer_sec:
             self._ts.popleft()
             self._rgb.popleft()
+            self._faces.popleft()
             self._conf.popleft()
             self._centers.popleft()
 
@@ -227,19 +273,43 @@ class LiveSessionProcessor:
                 bvp_chrom, fps=target_fps, min_bpm=45.0, max_bpm=150.0
             )
 
-            best_bvp = bvp_pos if snr_pos >= snr_chrom else bvp_chrom
-            raw_hr: float | None = None
-            if np.isfinite(hr_pos) and np.isfinite(hr_chrom):
-                if abs(hr_pos - hr_chrom) <= 8.0:
-                    w_pos = float(np.exp(np.clip(snr_pos, -10.0, 15.0) * 0.5))
-                    w_chr = float(np.exp(np.clip(snr_chrom, -10.0, 15.0) * 0.5))
-                    raw_hr = (w_pos * hr_pos + w_chr * hr_chrom) / (w_pos + w_chr)
-                else:
-                    raw_hr = hr_pos if snr_pos >= snr_chrom else hr_chrom
-            elif np.isfinite(hr_pos):
-                raw_hr = hr_pos
-            elif np.isfinite(hr_chrom):
-                raw_hr = hr_chrom
+            hr_neural: float | None = None
+            bvp_neural: np.ndarray | None = None
+            snr_neural = -20.0
+            if self.mode == "neural" and self._neural_ready and len(self._faces) >= 40:
+                with self._neural_lock:
+                    model = self._neural_wrapper.get_model("FacePhys.rlap")
+                    idx_map = np.linspace(0, len(self._faces) - 1, n_uniform).round().astype(int)
+                    face_arr = np.asarray([self._faces[i] for i in idx_map], dtype=np.uint8)
+                    model.process_faces_tensor(face_arr, fps=target_fps)
+                    bvp_n, _ = model.bvp(raw=False)
+                    bvp_n = np.asarray(bvp_n, dtype=np.float64)
+                    if bvp_n.size >= 60:
+                        bvp_neural = bvp_n
+                        hr_neural = estimate_hr_welch(
+                            bvp_neural, fps=target_fps, min_bpm=45.0, max_bpm=150.0
+                        )
+                        snr_neural, _ = compute_spectral_features(
+                            bvp_neural, fps=target_fps, min_bpm=45.0, max_bpm=150.0
+                        )
+
+            if bvp_neural is not None and snr_neural >= max(snr_pos, snr_chrom) - 2.0:
+                best_bvp = bvp_neural
+                raw_hr = hr_neural
+            else:
+                best_bvp = bvp_pos if snr_pos >= snr_chrom else bvp_chrom
+                raw_hr = None
+                if np.isfinite(hr_pos) and np.isfinite(hr_chrom):
+                    if abs(hr_pos - hr_chrom) <= 8.0:
+                        w_pos = float(np.exp(np.clip(snr_pos, -10.0, 15.0) * 0.5))
+                        w_chr = float(np.exp(np.clip(snr_chrom, -10.0, 15.0) * 0.5))
+                        raw_hr = (w_pos * hr_pos + w_chr * hr_chrom) / (w_pos + w_chr)
+                    else:
+                        raw_hr = hr_pos if snr_pos >= snr_chrom else hr_chrom
+                elif np.isfinite(hr_pos):
+                    raw_hr = hr_pos
+                elif np.isfinite(hr_chrom):
+                    raw_hr = hr_chrom
 
             if raw_hr is not None:
                 prev_bpm = self._cached_metrics["bpm"]
@@ -260,7 +330,7 @@ class LiveSessionProcessor:
                 bvp=clean_bvp,
                 fps=target_fps,
                 hr_pos=hr_pos,
-                hr_neural=hr_chrom,
+                hr_neural=hr_neural if hr_neural is not None else hr_chrom,
                 face_confidence=np.asarray(self._conf, dtype=np.float64),
                 roi_centers=np.asarray(self._centers, dtype=np.float64),
                 min_bpm=45.0,
@@ -325,6 +395,9 @@ class LiveSessionProcessor:
             "face_detected": face_detected,
             "buffer_seconds": round(float(buf_sec), 1),
             "recording": self.recording,
+            "mode": self.mode,
+            "neural_ready": self._neural_ready,
+            "neural_loading": self._neural_loading,
         }
         if self.recording:
             self._recorded_samples.append(

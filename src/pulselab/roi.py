@@ -59,8 +59,9 @@ def compute_polygon_mean_rgb(
     frame_rgb: np.ndarray,
     polygons_px: list[np.ndarray],
     exclude_polygons_px: list[np.ndarray] | None = None,
+    skin_filter: bool = True,
 ) -> np.ndarray | None:
-    """Compute mean RGB across `polygons_px`, excluding `exclude_polygons_px`."""
+    """Compute mean RGB across `polygons_px`, excluding `exclude_polygons_px` and non-skin."""
     h, w = frame_rgb.shape[:2]
     mask = np.zeros((h, w), dtype=np.uint8)
     for poly in polygons_px:
@@ -70,6 +71,15 @@ def compute_polygon_mean_rgb(
         for poly in exclude_polygons_px:
             if poly.shape[0] >= 3:
                 cv2.fillPoly(mask, [poly.astype(np.int32)], 0)
+
+    if skin_filter and np.any(mask == 1):
+        ycrcb = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2YCrCb)
+        y_ch, cr_ch, cb_ch = ycrcb[:, :, 0], ycrcb[:, :, 1], ycrcb[:, :, 2]
+        skin = (y_ch > 30) & (cr_ch >= 133) & (cr_ch <= 175) & (cb_ch >= 77) & (cb_ch <= 130)
+        skin_mask = (mask == 1) & skin
+        if int(np.sum(skin_mask)) >= 100:
+            return frame_rgb[skin_mask].mean(axis=0).astype(np.float64)
+
     pixels = frame_rgb[mask == 1]
     if pixels.size == 0:
         return None

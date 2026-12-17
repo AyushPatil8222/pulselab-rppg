@@ -42,6 +42,8 @@ export function App() {
   const [dark, setDark] = useState(true);
   const [tab, setTab] = useState<'live' | 'calibration'>('live');
   const [scanMode, setScanMode] = useState<'30s' | 'continuous'>('30s');
+  const [estimatorMode, setEstimatorMode] = useState<'classical' | 'neural'>('classical');
+  const [neuralStatus, setNeuralStatus] = useState<'idle' | 'loading' | 'ready'>('idle');
   const [scanElapsed, setScanElapsed] = useState(0);
   const [scanSummary, setScanSummary] = useState<{
     bpm: number | null;
@@ -152,6 +154,8 @@ export function App() {
         const data: TelemetryPayload = JSON.parse(evt.data);
         setTelemetry(data);
         setRecording(data.recording);
+        if (data.neural_ready) setNeuralStatus('ready');
+        else if (data.neural_loading) setNeuralStatus('loading');
         scanSamplesRef.current.push(data);
       };
       ws.onerror = () => {
@@ -313,6 +317,26 @@ export function App() {
   }, [telemetry]);
 
   useEffect(() => () => stopCamera(), []);
+
+  const switchEstimator = async (mode: 'classical' | 'neural') => {
+    setEstimatorMode(mode);
+    if (mode === 'neural' && neuralStatus === 'idle') {
+      setNeuralStatus('loading');
+    }
+    try {
+      const res = await fetch('/api/mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setNeuralStatus(d.neural_ready ? 'ready' : d.neural_loading ? 'loading' : 'idle');
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   const toggleRecord = async () => {
     if (!recording) {
@@ -548,6 +572,28 @@ export function App() {
                 </div>
 
                 <div className="pointer-events-auto flex items-center gap-2">
+                  <div className="hidden md:flex items-center rounded-xl border border-cyan-500/30 bg-slate-950/70 p-0.5 backdrop-blur-md">
+                    <button
+                      onClick={() => switchEstimator('classical')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase transition ${
+                        estimatorMode === 'classical'
+                          ? 'bg-emerald-500/25 text-emerald-200'
+                          : 'text-slate-400 hover:text-emerald-200'
+                      }`}
+                    >
+                      POS+CHROM
+                    </button>
+                    <button
+                      onClick={() => switchEstimator('neural')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase transition ${
+                        estimatorMode === 'neural'
+                          ? 'bg-cyan-500/25 text-cyan-200'
+                          : 'text-slate-400 hover:text-cyan-200'
+                      }`}
+                    >
+                      {neuralStatus === 'loading' ? 'FacePhys...' : 'FacePhys AI'}
+                    </button>
+                  </div>
                   <div className="hidden sm:flex items-center rounded-xl border border-cyan-500/30 bg-slate-950/70 p-0.5 backdrop-blur-md">
                     <button
                       onClick={() => setScanMode('30s')}
@@ -616,7 +662,17 @@ export function App() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-400">ESTIMATOR</span>
-                      <span className="text-cyan-300">POS + CHROM</span>
+                      <span className="text-cyan-300">
+                        {estimatorMode === 'neural'
+                          ? neuralStatus === 'ready'
+                            ? 'FacePhys.rlap'
+                            : 'FacePhys (JIT...)'
+                          : 'POS + CHROM'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">SKIN MASK</span>
+                      <span className="text-emerald-400">YCrCb FILTER</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-400">PASSBAND</span>
