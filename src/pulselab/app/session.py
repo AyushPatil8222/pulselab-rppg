@@ -46,6 +46,19 @@ class LiveSessionProcessor:
 
         self.recording: bool = False
         self._recorded_samples: list[dict[str, Any]] = []
+        self._last_metrics_ts: float = -1e9
+        self._cached_metrics: dict[str, Any] = {
+            "bpm": None,
+            "rmssd_ms": None,
+            "sdnn_ms": None,
+            "respiration_rpm": None,
+            "waveform": [],
+            "sqi": {
+                "score": 0.0,
+                "label": "POOR",
+                "reasons": ["Buffering signal..."],
+            },
+        }
 
     def close(self) -> None:
         self._landmarker.close()
@@ -139,7 +152,8 @@ class LiveSessionProcessor:
             "reasons": ["Buffering signal..."],
         }
 
-        if len(self._rgb) >= 60 and buf_sec >= 4.0:
+        if len(self._rgb) >= 60 and buf_sec >= 4.0 and (ts_sec - self._last_metrics_ts) >= 0.5:
+            self._last_metrics_ts = ts_sec
             rgb_arr = np.asarray(self._rgb, dtype=np.float64)
             bvp_pos = pos_rppg(rgb_arr, fps=fps)
             bvp_chrom = chrom_rppg(rgb_arr, fps=fps)
@@ -174,6 +188,22 @@ class LiveSessionProcessor:
             if std > 1e-10:
                 tail = (tail - np.mean(tail)) / std
             waveform = [round(float(x), 4) for x in tail]
+
+            self._cached_metrics = {
+                "bpm": bpm,
+                "rmssd_ms": rmssd_ms,
+                "sdnn_ms": sdnn_ms,
+                "respiration_rpm": resp_rpm,
+                "waveform": waveform,
+                "sqi": sqi_payload,
+            }
+        else:
+            bpm = self._cached_metrics["bpm"]
+            rmssd_ms = self._cached_metrics["rmssd_ms"]
+            sdnn_ms = self._cached_metrics["sdnn_ms"]
+            resp_rpm = self._cached_metrics["respiration_rpm"]
+            waveform = self._cached_metrics["waveform"]
+            sqi_payload = self._cached_metrics["sqi"]
 
         payload = {
             "bpm": bpm,

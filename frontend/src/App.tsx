@@ -31,6 +31,7 @@ export function App() {
   const wsRef = useRef<WebSocket | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
+  const inFlightRef = useRef(false);
 
   const stopCamera = () => {
     if (timerRef.current !== null) {
@@ -66,26 +67,33 @@ export function App() {
       wsRef.current = ws;
 
       ws.onmessage = (evt) => {
+        inFlightRef.current = false;
         const data: TelemetryPayload = JSON.parse(evt.data);
         setTelemetry(data);
         setRecording(data.recording);
       };
-      ws.onerror = () => setErrorMsg('WebSocket connection error. Is the FastAPI backend running?');
+      ws.onerror = () => {
+        inFlightRef.current = false;
+        setErrorMsg('WebSocket connection error. Is the FastAPI backend running?');
+      };
 
       const capCanvas = document.createElement('canvas');
-      capCanvas.width = 480;
-      capCanvas.height = 360;
+      capCanvas.width = 320;
+      capCanvas.height = 240;
       captureCanvasRef.current = capCanvas;
 
+      inFlightRef.current = false;
       timerRef.current = window.setInterval(() => {
         const v = videoRef.current;
         if (!v || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+        if (inFlightRef.current) return;
         const ctx = capCanvas.getContext('2d');
         if (!ctx) return;
         ctx.drawImage(v, 0, 0, capCanvas.width, capCanvas.height);
-        const image = capCanvas.toDataURL('image/jpeg', 0.92);
+        const image = capCanvas.toDataURL('image/jpeg', 0.88);
+        inFlightRef.current = true;
         wsRef.current.send(JSON.stringify({ image, ts: performance.now() / 1000 }));
-      }, 66); // ~15 fps capture for smooth CPU-friendly local processing
+      }, 66);
 
       setRunning(true);
     } catch (err) {
