@@ -166,13 +166,31 @@ export function App() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const pts = telemetry.mesh_points ?? [];
-    const edges = meshEdgesRef.current;
     const isPoorColor = telemetry.sqi.label === 'POOR';
 
-    if (pts.length > 0 && edges.length > 0) {
-      // Draw full 468-point Face Mesh wireframe
-      ctx.strokeStyle = isPoorColor ? 'rgba(255, 255, 255, 0.35)' : 'rgba(255, 255, 255, 0.45)';
-      ctx.lineWidth = 0.7;
+    if (pts.length >= 468) {
+      // Sparse geometric biometric mesh (matching reference HUD style)
+      const nodes = [
+        10, 67, 297, 21, 251, 70, 300, 33, 133, 362, 263,
+        168, 4, 98, 327, 234, 454, 61, 291, 17, 152,
+      ];
+      const edges: [number, number][] = [
+        [10, 67], [10, 297], [67, 21], [297, 251], [67, 168], [297, 168], [10, 168],
+        [21, 70], [251, 300], [70, 168], [300, 168], [70, 33], [300, 263],
+        [33, 133], [133, 168], [168, 362], [362, 263],
+        [21, 234], [251, 454], [234, 33], [454, 263],
+        [168, 4], [133, 4], [362, 4], [33, 98], [263, 327],
+        [234, 98], [454, 327], [98, 4], [327, 4],
+        [234, 61], [454, 291], [98, 61], [327, 291], [4, 61], [4, 291],
+        [61, 17], [291, 17], [61, 152], [291, 152], [17, 152],
+        [234, 152], [454, 152],
+      ];
+
+      ctx.save();
+      ctx.strokeStyle = isPoorColor ? 'rgba(251, 191, 36, 0.7)' : 'rgba(186, 230, 253, 0.78)';
+      ctx.shadowColor = isPoorColor ? '#f59e0b' : '#22d3ee';
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
       for (const [i, j] of edges) {
         const p1 = pts[i];
@@ -183,14 +201,17 @@ export function App() {
       }
       ctx.stroke();
 
-      // Draw subtle landmark vertices
-      ctx.fillStyle = isPoorColor ? 'rgba(245, 158, 11, 0.65)' : 'rgba(16, 185, 129, 0.7)';
-      for (let k = 0; k < pts.length; k += 2) {
-        const [nx, ny] = pts[k];
-        ctx.fillRect(nx * canvas.width - 1, ny * canvas.height - 1, 2, 2);
+      // Glowing circular nodes at key facial landmarks
+      ctx.fillStyle = isPoorColor ? '#fde68a' : '#a5f3fc';
+      for (const idx of nodes) {
+        const p = pts[idx];
+        if (!p) continue;
+        ctx.beginPath();
+        ctx.arc(p[0] * canvas.width, p[1] * canvas.height, 3.2, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Draw corner bounding-box brackets around the face
+      // Corner bounding-box brackets around face
       let minX = 1;
       let minY = 1;
       let maxX = 0;
@@ -201,34 +222,20 @@ export function App() {
         if (nx > maxX) maxX = nx;
         if (ny > maxY) maxY = ny;
       }
-      const x0 = minX * canvas.width - 12;
-      const y0 = minY * canvas.height - 12;
-      const x1 = maxX * canvas.width + 12;
-      const y1 = maxY * canvas.height + 12;
-      const b = 18;
-      ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#38bdf8';
-      ctx.lineWidth = 2.5;
+      const x0 = minX * canvas.width - 16;
+      const y0 = minY * canvas.height - 16;
+      const x1 = maxX * canvas.width + 16;
+      const y1 = maxY * canvas.height + 16;
+      const b = 22;
+      ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#22d3ee';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(x0, y0 + b); ctx.lineTo(x0, y0); ctx.lineTo(x0 + b, y0);
       ctx.moveTo(x1 - b, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + b);
       ctx.moveTo(x0, y1 - b); ctx.lineTo(x0, y1); ctx.lineTo(x0 + b, y1);
       ctx.moveTo(x1 - b, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - b);
       ctx.stroke();
-
-      // Highlight key landmarks (+ markers on eyes, nose tip, mouth corners)
-      const keyIdx = [33, 133, 362, 263, 1, 61, 291];
-      ctx.strokeStyle = '#f472b6';
-      ctx.lineWidth = 1.8;
-      for (const idx of keyIdx) {
-        const p = pts[idx];
-        if (!p) continue;
-        const cx = p[0] * canvas.width;
-        const cy = p[1] * canvas.height;
-        ctx.beginPath();
-        ctx.moveTo(cx - 4, cy); ctx.lineTo(cx + 4, cy);
-        ctx.moveTo(cx, cy - 4); ctx.lineTo(cx, cy + 4);
-        ctx.stroke();
-      }
+      ctx.restore();
     } else if (telemetry.roi_polygons.length > 0) {
       ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#10b981';
       ctx.fillStyle = isPoorColor ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.18)';
@@ -421,11 +428,42 @@ export function App() {
                         )}
                       </div>
                     ) : (
-                      <div>
-                        <div className="text-xs text-slate-500">Estimated Heart Rate</div>
-                        <div className="text-5xl font-bold tracking-tight mt-1">
-                          {telemetry.bpm ?? '--'}{' '}
-                          <span className="text-lg font-normal text-slate-400">BPM</span>
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <div className="text-xs text-slate-500">Estimated Heart Rate</div>
+                          <div className="text-5xl font-bold tracking-tight mt-1">
+                            {telemetry.bpm ?? '--'}{' '}
+                            <span className="text-lg font-normal text-slate-400">BPM</span>
+                          </div>
+                        </div>
+                        <div className="relative w-20 h-20 flex items-center justify-center">
+                          <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+                            <circle
+                              cx="40"
+                              cy="40"
+                              r="32"
+                              fill="none"
+                              stroke="currentColor"
+                              className="text-slate-200 dark:text-slate-800"
+                              strokeWidth="6"
+                            />
+                            <circle
+                              cx="40"
+                              cy="40"
+                              r="32"
+                              fill="none"
+                              stroke={telemetry.sqi.label === 'GOOD' ? '#10b981' : '#22d3ee'}
+                              strokeWidth="6"
+                              strokeLinecap="round"
+                              strokeDasharray={2 * Math.PI * 32}
+                              strokeDashoffset={
+                                2 * Math.PI * 32 * (1 - Math.min(100, telemetry.sqi.score) / 100)
+                              }
+                            />
+                          </svg>
+                          <span className="absolute text-sm font-bold font-mono">
+                            {telemetry.sqi.score.toFixed(0)}%
+                          </span>
                         </div>
                       </div>
                     )}
