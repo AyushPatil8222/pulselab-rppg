@@ -46,10 +46,15 @@ export function App() {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    inFlightRef.current = false;
     setRunning(false);
   };
 
   const startCamera = async () => {
+    stopCamera();
     setErrorMsg(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -59,7 +64,13 @@ export function App() {
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        try {
+          await videoRef.current.play();
+        } catch (playErr) {
+          if (!(playErr instanceof DOMException && playErr.name === 'AbortError')) {
+            throw playErr;
+          }
+        }
       }
 
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';

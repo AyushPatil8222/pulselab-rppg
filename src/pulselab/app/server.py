@@ -14,6 +14,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.websockets import WebSocketState
 
 from pulselab.app.session import LiveSessionProcessor
 
@@ -113,8 +114,10 @@ def create_app(
                     continue
                 rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
                 telemetry = proc.process_frame(rgb, ts_sec=ts_sec)
+                if websocket.client_state != WebSocketState.CONNECTED:
+                    break
                 await websocket.send_json(telemetry)
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, RuntimeError):
             pass
 
     dist_dir = Path(frontend_dist)
