@@ -39,6 +39,18 @@ def ensure_cert(cert_dir: Path, lan_ip: str) -> tuple[Path, Path]:
         return cert_path, key_path
 
     openssl = find_openssl()
+    cnf_path = cert_dir / "openssl.cnf"
+    cnf_path.write_text(
+        "[req]\n"
+        "distinguished_name = req_dn\n"
+        "x509_extensions = v3_req\n"
+        "prompt = no\n\n"
+        "[req_dn]\n"
+        f"CN = {lan_ip}\n\n"
+        "[v3_req]\n"
+        f"subjectAltName = DNS:localhost,IP:127.0.0.1,IP:{lan_ip}\n",
+        encoding="utf-8",
+    )
     cmd = [
         openssl,
         "req",
@@ -52,10 +64,8 @@ def ensure_cert(cert_dir: Path, lan_ip: str) -> tuple[Path, Path]:
         "-days",
         "365",
         "-nodes",
-        "-subj",
-        f"/CN={lan_ip}",
-        "-addext",
-        f"subjectAltName=DNS:localhost,IP:127.0.0.1,IP:{lan_ip}",
+        "-config",
+        str(cnf_path),
     ]
     subprocess.run(cmd, check=True)
     return cert_path, key_path
