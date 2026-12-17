@@ -139,7 +139,6 @@ class LiveSessionProcessor:
             self._centers.popleft()
 
         buf_sec = (self._ts[-1] - self._ts[0]) if len(self._ts) >= 2 else 0.0
-        fps = (len(self._ts) - 1) / buf_sec if buf_sec > 0.2 else 30.0
 
         bpm: float | None = None
         rmssd_ms: float | None = None
@@ -152,25 +151,35 @@ class LiveSessionProcessor:
             "reasons": ["Buffering signal..."],
         }
 
-        if len(self._rgb) >= 60 and buf_sec >= 4.0 and (ts_sec - self._last_metrics_ts) >= 0.5:
+        if len(self._rgb) >= 40 and buf_sec >= 4.0 and (ts_sec - self._last_metrics_ts) >= 0.5:
             self._last_metrics_ts = ts_sec
-            rgb_arr = np.asarray(self._rgb, dtype=np.float64)
-            bvp_pos = pos_rppg(rgb_arr, fps=fps)
-            bvp_chrom = chrom_rppg(rgb_arr, fps=fps)
+            ts_arr = np.asarray(self._ts, dtype=np.float64)
+            rgb_raw = np.asarray(self._rgb, dtype=np.float64)
 
-            hr_pos = estimate_hr_welch(bvp_pos, fps=fps)
-            hr_chrom = estimate_hr_welch(bvp_chrom, fps=fps)
+            # Resample irregular WebSocket frame timestamps onto a uniform 30 Hz grid
+            target_fps = 30.0
+            n_uniform = max(60, int(round(buf_sec * target_fps)))
+            uniform_ts = np.linspace(ts_arr[0], ts_arr[-1], n_uniform)
+            rgb_arr = np.column_stack(
+                [np.interp(uniform_ts, ts_arr, rgb_raw[:, ch]) for ch in range(3)]
+            )
+
+            bvp_pos = pos_rppg(rgb_arr, fps=target_fps)
+            bvp_chrom = chrom_rppg(rgb_arr, fps=target_fps)
+
+            hr_pos = estimate_hr_welch(bvp_pos, fps=target_fps)
+            hr_chrom = estimate_hr_welch(bvp_chrom, fps=target_fps)
             if np.isfinite(hr_pos):
                 bpm = round(float(hr_pos), 1)
 
-            hrv = compute_hrv_metrics(bvp_pos, fps=fps)
+            hrv = compute_hrv_metrics(bvp_pos, fps=target_fps)
             rmssd_ms = hrv["rmssd_ms"]
             sdnn_ms = hrv["sdnn_ms"]
-            resp_rpm = estimate_respiration_rate(rgb_arr[:, 1], fps=fps)
+            resp_rpm = estimate_respiration_rate(rgb_arr[:, 1], fps=target_fps)
 
             sqi_feat = compute_window_sqi_features(
                 bvp=bvp_pos,
-                fps=fps,
+                fps=target_fps,
                 hr_pos=hr_pos,
                 hr_neural=hr_chrom,
                 face_confidence=np.asarray(self._conf, dtype=np.float64),
