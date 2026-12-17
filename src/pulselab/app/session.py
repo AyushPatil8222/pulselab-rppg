@@ -57,18 +57,32 @@ class LiveSessionProcessor:
         self.recording: bool = False
         self._recorded_samples: list[dict[str, Any]] = []
         self._last_metrics_ts: float = -1e9
-        self._cached_metrics: dict[str, Any] = {
+        self._cached_metrics: dict[str, Any] = self._empty_metrics()
+
+    @staticmethod
+    def _empty_metrics() -> dict[str, Any]:
+        return {
             "bpm": None,
             "rmssd_ms": None,
             "sdnn_ms": None,
             "respiration_rpm": None,
             "waveform": [],
+            "spectrum": [],
             "sqi": {
                 "score": 0.0,
                 "label": "POOR",
                 "reasons": ["Buffering signal..."],
             },
         }
+
+    def reset(self) -> None:
+        """Clear rolling buffers when a new camera session starts."""
+        self._ts.clear()
+        self._rgb.clear()
+        self._conf.clear()
+        self._centers.clear()
+        self._last_metrics_ts = -1e9
+        self._cached_metrics = self._empty_metrics()
 
     def close(self) -> None:
         self._landmarker.close()
@@ -91,6 +105,9 @@ class LiveSessionProcessor:
 
     def process_frame(self, frame_rgb: np.ndarray, ts_sec: float) -> dict[str, Any]:
         """Process a single RGB frame and return live telemetry payload."""
+        if self._ts and ts_sec <= self._ts[-1]:
+            self.reset()
+
         h, w = frame_rgb.shape[:2]
         mp_img = mp.Image(
             image_format=mp.ImageFormat.SRGB,
@@ -175,6 +192,7 @@ class LiveSessionProcessor:
         sdnn_ms: float | None = None
         resp_rpm: float | None = None
         waveform: list[float] = []
+        spectrum: list[float] = []
         sqi_payload: dict[str, Any] = {
             "score": 0.0,
             "label": "POOR",
@@ -258,12 +276,28 @@ class LiveSessionProcessor:
                 tail = (tail - np.mean(tail)) / std
             waveform = [round(float(x), 4) for x in tail]
 
+            # Compute 24 normalized frequency spectrum bars in [0.75, 2.5] Hz
+            from scipy.signal import welch as scipy_welch
+
+            freqs, psd = scipy_welch(
+                best_bvp,
+                fs=target_fps,
+                nperseg=min(best_bvp.size, 256),
+                nfft=1024,
+            )
+            band = (freqs >= 0.75) & (freqs <= 2.5)
+            bp = psd[band]
+            if bp.size > 0 and np.max(bp) > 0:
+                bins = np.array_split(bp / np.max(bp), 24)
+                spectrum = [round(float(np.max(b)), 3) if b.size > 0 else 0.0 for b in bins]
+
             self._cached_metrics = {
                 "bpm": bpm,
                 "rmssd_ms": rmssd_ms,
                 "sdnn_ms": sdnn_ms,
                 "respiration_rpm": resp_rpm,
                 "waveform": waveform,
+                "spectrum": spectrum,
                 "sqi": sqi_payload,
             }
         else:
@@ -272,6 +306,7 @@ class LiveSessionProcessor:
             sdnn_ms = self._cached_metrics["sdnn_ms"]
             resp_rpm = self._cached_metrics["respiration_rpm"]
             waveform = self._cached_metrics["waveform"]
+            spectrum = self._cached_metrics["spectrum"]
             sqi_payload = self._cached_metrics["sqi"]
 
         payload = {
@@ -281,6 +316,7 @@ class LiveSessionProcessor:
             "respiration_rpm": resp_rpm,
             "sqi": sqi_payload,
             "waveform": waveform,
+            "spectrum": spectrum,
             "roi_polygons": roi_polygons_norm,
             "mesh_points": mesh_points,
             "face_detected": face_detected,

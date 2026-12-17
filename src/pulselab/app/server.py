@@ -125,6 +125,7 @@ def create_app(
     async def ws_stream(websocket: WebSocket) -> None:
         await websocket.accept()
         proc = get_processor()
+        proc.reset()
         try:
             while True:
                 msg = await websocket.receive_json()
