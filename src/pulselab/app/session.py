@@ -24,7 +24,7 @@ class LiveSessionProcessor:
     def __init__(
         self,
         model_path: str | Path = "models/face_landmarker.task",
-        max_buffer_sec: float = 15.0,
+        max_buffer_sec: float = 20.0,
         recordings_dir: str | Path = "results/recordings",
     ) -> None:
         resolved = ensure_face_landmarker_model(model_path)
@@ -170,7 +170,11 @@ class LiveSessionProcessor:
             hr_pos = estimate_hr_welch(bvp_pos, fps=target_fps)
             hr_chrom = estimate_hr_welch(bvp_chrom, fps=target_fps)
             if np.isfinite(hr_pos):
-                bpm = round(float(hr_pos), 1)
+                prev_bpm = self._cached_metrics["bpm"]
+                if prev_bpm is not None and abs(hr_pos - prev_bpm) < 15.0:
+                    bpm = round(float(0.65 * prev_bpm + 0.35 * hr_pos), 1)
+                else:
+                    bpm = round(float(hr_pos), 1)
 
             hrv = compute_hrv_metrics(bvp_pos, fps=target_fps)
             rmssd_ms = hrv["rmssd_ms"]

@@ -40,6 +40,7 @@ def pos_rppg(
     n = trace.shape[0]
     win_len = max(4, min(n, int(round(window_sec * fps))))
     pulse = np.zeros(n, dtype=np.float64)
+    counts = np.zeros(n, dtype=np.float64)
 
     for start in range(0, n - win_len + 1):
         seg = trace[start : start + win_len]
@@ -52,7 +53,9 @@ def pos_rppg(
         alpha = np.std(s1) / (np.std(s2) + 1e-8)
         h = s1 + alpha * s2
         pulse[start : start + win_len] += h - np.mean(h)
+        counts[start : start + win_len] += 1.0
 
+    pulse = np.divide(pulse, np.maximum(counts, 1.0))
     return bandpass_filter(pulse, fps=fps, low_hz=low_hz, high_hz=high_hz)
 
 
@@ -70,6 +73,7 @@ def chrom_rppg(
     n = trace.shape[0]
     win_len = max(4, min(n, int(round(window_sec * fps))))
     pulse = np.zeros(n, dtype=np.float64)
+    counts = np.zeros(n, dtype=np.float64)
     hann = np.hanning(win_len)
 
     for start in range(0, n - win_len + 1):
@@ -86,5 +90,7 @@ def chrom_rppg(
         alpha = np.std(xf) / (np.std(yf) + 1e-8)
         s = xf - alpha * yf
         pulse[start : start + win_len] += (s - np.mean(s)) * hann
+        counts[start : start + win_len] += hann
 
+    pulse = np.divide(pulse, np.maximum(counts, 1e-8))
     return bandpass_filter(pulse, fps=fps, low_hz=low_hz, high_hz=high_hz)

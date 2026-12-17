@@ -1,0 +1,29 @@
+[
+  {
+    "ts_sec": 172.472299999997,
+    "bpm": 52.3,
+    "rmssd_ms": 342.5,
+    "sdnn_ms": 381.0,
+    "respiration_rpm": 6.2,
+    "sqi_score": 25.7,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 173.5283999999985,
+    "bpm": 53.2,
+    "rmssd_ms": 385.7,
+    "sdnn_ms": 389.3,
+    "respiration_rpm": 6.2,
+    "sqi_score": 24.7,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 174.78070000000298,
+    "bpm": 51.9,
+    "rmssd_ms": 358.4,
+    "sdnn_ms": 431.4,
+    "respiration_rpm": 6.2,
+    "sqi_score": 23.3,
+    "sqi_label": "POOR"
+  }
+]

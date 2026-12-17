@@ -17,18 +17,23 @@ def compute_hrv_metrics(bvp: np.ndarray, fps: float) -> dict[str, float | None]:
         return {"rmssd_ms": None, "sdnn_ms": None}
     norm = (sig - np.mean(sig)) / std
 
-    min_dist = max(1, int(round(0.33 * fps)))  # <= 180 BPM
-    peaks, _ = find_peaks(norm, distance=min_dist, prominence=0.3)
+    min_dist = max(1, int(round(0.35 * fps)))  # <= 171 BPM
+    peaks, _ = find_peaks(norm, distance=min_dist, prominence=0.45)
     if peaks.size < 4:
         return {"rmssd_ms": None, "sdnn_ms": None}
 
     ibis_ms = np.diff(peaks) / fps * 1000.0
-    valid = ibis_ms[(ibis_ms >= 300.0) & (ibis_ms <= 1500.0)]
+    valid = ibis_ms[(ibis_ms >= 350.0) & (ibis_ms <= 1400.0)]
     if valid.size < 3:
         return {"rmssd_ms": None, "sdnn_ms": None}
 
-    sdnn = float(np.std(valid, ddof=1))
-    diff_ibis = np.diff(valid)
+    med_ibi = float(np.median(valid))
+    clean = valid[np.abs(valid - med_ibi) <= 0.25 * med_ibi]
+    if clean.size < 3:
+        return {"rmssd_ms": None, "sdnn_ms": None}
+
+    sdnn = float(np.std(clean, ddof=1))
+    diff_ibis = np.diff(clean)
     rmssd = float(np.sqrt(np.mean(diff_ibis**2))) if diff_ibis.size > 0 else None
     return {"rmssd_ms": round(rmssd, 1) if rmssd is not None else None, "sdnn_ms": round(sdnn, 1)}
 
