@@ -308,32 +308,34 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setTab('live')}
-                className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition ${
-                  tab === 'live'
-                    ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-semibold shadow-md shadow-cyan-500/25'
-                    : 'hover:bg-slate-200 dark:hover:bg-slate-800/80'
-                }`}
-              >
-                Live HUD
-              </button>
-              <button
-                onClick={() => setTab('calibration')}
-                className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition ${
-                  tab === 'calibration'
-                    ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-semibold shadow-md shadow-cyan-500/25'
-                    : 'hover:bg-slate-200 dark:hover:bg-slate-800/80'
-                }`}
-              >
-                Calibration
-              </button>
+            <div className="flex items-center gap-2.5">
+              <div className="flex items-center rounded-xl border border-cyan-500/30 bg-slate-900/50 dark:bg-slate-950/70 p-1 backdrop-blur-md">
+                <button
+                  onClick={() => setTab('live')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition ${
+                    tab === 'live'
+                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-[0_0_14px_rgba(34,211,238,0.3)]'
+                      : 'text-slate-400 hover:text-cyan-200 border border-transparent'
+                  }`}
+                >
+                  Live HUD
+                </button>
+                <button
+                  onClick={() => setTab('calibration')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition ${
+                    tab === 'calibration'
+                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-[0_0_14px_rgba(34,211,238,0.3)]'
+                      : 'text-slate-400 hover:text-cyan-200 border border-transparent'
+                  }`}
+                >
+                  Calibration
+                </button>
+              </div>
               <button
                 onClick={() => setDark((d) => !d)}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-cyan-500/25 text-sm hover:bg-slate-200 dark:hover:bg-slate-800/80"
+                className="px-3 py-2 rounded-xl border border-cyan-500/30 bg-slate-900/40 dark:bg-slate-950/70 text-xs font-mono uppercase tracking-wider text-cyan-300 hover:bg-cyan-500/15 hover:border-cyan-400/50 transition shadow-[0_0_12px_rgba(6,182,212,0.12)]"
               >
-                {dark ? 'Light' : 'Dark'}
+                {dark ? '☀ Light' : '☾ Dark'}
               </button>
             </div>
           </div>
@@ -428,28 +430,28 @@ export function App() {
                   {!running ? (
                     <button
                       onClick={startCamera}
-                      className="rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:brightness-110 text-slate-950 px-4 py-1.5 text-sm font-semibold shadow-lg shadow-cyan-500/25"
+                      className="rounded-xl border border-cyan-300/60 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 backdrop-blur-md px-4 py-1.5 text-xs font-mono uppercase tracking-wider transition shadow-[0_0_18px_rgba(34,211,238,0.3)]"
                     >
-                      Start Camera
+                      ▶ Start Scan
                     </button>
                   ) : (
                     <button
                       onClick={stopCamera}
-                      className="rounded-xl border border-white/15 bg-slate-900/75 hover:bg-slate-800 text-white backdrop-blur-md px-4 py-1.5 text-sm font-medium"
+                      className="rounded-xl border border-rose-400/50 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 backdrop-blur-md px-4 py-1.5 text-xs font-mono uppercase tracking-wider transition shadow-[0_0_14px_rgba(244,63,94,0.25)]"
                     >
-                      Stop Camera
+                      ■ Stop Scan
                     </button>
                   )}
                   <button
                     onClick={toggleRecord}
                     disabled={!running}
-                    className={`rounded-xl px-3.5 py-1.5 text-sm font-medium backdrop-blur-md disabled:opacity-40 ${
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-mono uppercase tracking-wider backdrop-blur-md transition disabled:opacity-35 ${
                       recording
-                        ? 'bg-rose-600/90 text-white animate-pulse'
-                        : 'border border-cyan-400/30 bg-slate-950/60 text-cyan-100 hover:bg-cyan-500/20'
+                        ? 'border border-rose-400 bg-rose-600/80 text-white animate-pulse shadow-[0_0_18px_rgba(244,63,94,0.45)]'
+                        : 'border border-emerald-400/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
                     }`}
                   >
-                    {recording ? 'Stop Record' : 'Record'}
+                    {recording ? '● Recording' : '● Record'}
                   </button>
                 </div>
               </div>
