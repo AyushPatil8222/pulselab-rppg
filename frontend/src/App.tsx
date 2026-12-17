@@ -155,18 +155,24 @@ export function App() {
     canvas.height = video.clientHeight || 480;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    ctx.strokeStyle = telemetry.sqi.label === 'POOR' ? '#f59e0b' : '#10b981';
+    const isPoorColor = telemetry.sqi.label === 'POOR';
+    ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#10b981';
+    ctx.fillStyle = isPoorColor ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.18)';
     ctx.lineWidth = 2;
-    for (const poly of telemetry.roi_polygons) {
-      if (poly.length < 3) continue;
+
+    if (telemetry.roi_polygons.length > 0) {
       ctx.beginPath();
-      poly.forEach(([nx, ny], idx) => {
-        const x = nx * canvas.width;
-        const y = ny * canvas.height;
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.closePath();
+      for (const poly of telemetry.roi_polygons) {
+        if (poly.length < 3) continue;
+        poly.forEach(([nx, ny], idx) => {
+          const x = nx * canvas.width;
+          const y = ny * canvas.height;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+      }
+      ctx.fill('evenodd');
       ctx.stroke();
     }
   }, [telemetry]);

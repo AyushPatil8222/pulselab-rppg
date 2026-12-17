@@ -15,7 +15,12 @@ from scipy.signal import detrend as scipy_detrend
 from pulselab.app.physiology import compute_hrv_metrics, estimate_respiration_rate
 from pulselab.methods.classical import chrom_rppg, pos_rppg
 from pulselab.metrics import estimate_hr_welch
-from pulselab.roi import ROI_POLYGONS, compute_polygon_mean_rgb, ensure_face_landmarker_model
+from pulselab.roi import (
+    EXCLUDE_POLYGONS,
+    ROI_POLYGONS,
+    compute_polygon_mean_rgb,
+    ensure_face_landmarker_model,
+)
 from pulselab.sqi import (
     compute_spectral_features,
     compute_window_sqi_features,
@@ -102,6 +107,7 @@ class LiveSessionProcessor:
         if result.face_landmarks:
             landmarks = result.face_landmarks[0]
             polygons_px: list[np.ndarray] = []
+            exclude_px: list[np.ndarray] = []
             xs: list[float] = []
             ys: list[float] = []
             for idx_group in ROI_POLYGONS:
@@ -123,7 +129,24 @@ class LiveSessionProcessor:
                 xs.extend([landmarks[idx].x for idx in idx_group])
                 ys.extend([landmarks[idx].y for idx in idx_group])
 
-            mean_rgb = compute_polygon_mean_rgb(frame_rgb, polygons_px)
+            for idx_group in EXCLUDE_POLYGONS:
+                poly_norm = [
+                    [float(landmarks[idx].x), float(landmarks[idx].y)] for idx in idx_group
+                ]
+                roi_polygons_norm.append(poly_norm)
+                pts = np.array(
+                    [
+                        [
+                            np.clip(landmarks[idx].x * w, 0, w - 1),
+                            np.clip(landmarks[idx].y * h, 0, h - 1),
+                        ]
+                        for idx in idx_group
+                    ],
+                    dtype=np.int32,
+                )
+                exclude_px.append(pts)
+
+            mean_rgb = compute_polygon_mean_rgb(frame_rgb, polygons_px, exclude_px)
             if mean_rgb is not None:
                 face_detected = True
                 conf = 1.0

@@ -15,11 +15,24 @@ FACE_LANDMARKER_URL = (
     "face_landmarker/float16/1/face_landmarker.task"
 )
 
-# Standard 468-point Face Mesh polygon indices for forehead and malar cheeks
+# Standard 468-point Face Mesh contour indices for full-face skin mask (minus eyes/mouth)
+FACE_OVAL_IDX = [
+    10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288,
+    397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136,
+    172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109,
+]
+LEFT_EYE_IDX = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398]
+RIGHT_EYE_IDX = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246]
+MOUTH_IDX = [
+    61, 146, 91, 181, 84, 17, 314, 405, 321, 375,
+    291, 409, 270, 269, 267, 0, 37, 39, 40, 185,
+]
+
 FOREHEAD_IDX = [109, 10, 338, 297, 299, 9, 69, 67]
 LEFT_CHEEK_IDX = [330, 347, 346, 352, 411, 425, 266]
 RIGHT_CHEEK_IDX = [101, 118, 117, 123, 187, 205, 36]
-ROI_POLYGONS = (FOREHEAD_IDX, LEFT_CHEEK_IDX, RIGHT_CHEEK_IDX)
+ROI_POLYGONS = (FACE_OVAL_IDX,)
+EXCLUDE_POLYGONS = (LEFT_EYE_IDX, RIGHT_EYE_IDX, MOUTH_IDX)
 
 
 @dataclass(frozen=True)
@@ -45,13 +58,18 @@ def ensure_face_landmarker_model(model_path: str | Path) -> Path:
 def compute_polygon_mean_rgb(
     frame_rgb: np.ndarray,
     polygons_px: list[np.ndarray],
+    exclude_polygons_px: list[np.ndarray] | None = None,
 ) -> np.ndarray | None:
-    """Compute mean RGB across one or more (K, 2) integer polygon masks."""
+    """Compute mean RGB across `polygons_px`, excluding `exclude_polygons_px`."""
     h, w = frame_rgb.shape[:2]
     mask = np.zeros((h, w), dtype=np.uint8)
     for poly in polygons_px:
         if poly.shape[0] >= 3:
             cv2.fillPoly(mask, [poly.astype(np.int32)], 1)
+    if exclude_polygons_px:
+        for poly in exclude_polygons_px:
+            if poly.shape[0] >= 3:
+                cv2.fillPoly(mask, [poly.astype(np.int32)], 0)
     pixels = frame_rgb[mask == 1]
     if pixels.size == 0:
         return None
@@ -104,6 +122,7 @@ class FaceMeshROIExtractor:
 
             landmarks = result.face_landmarks[0]
             polygons: list[np.ndarray] = []
+            exclude_polygons: list[np.ndarray] = []
             xs_all: list[float] = []
             ys_all: list[float] = []
             for idx_group in ROI_POLYGONS:
@@ -121,7 +140,20 @@ class FaceMeshROIExtractor:
                 xs_all.extend([landmarks[idx].x for idx in idx_group])
                 ys_all.extend([landmarks[idx].y for idx in idx_group])
 
-            mean_rgb = compute_polygon_mean_rgb(frames_rgb[i], polygons)
+            for idx_group in EXCLUDE_POLYGONS:
+                pts = np.array(
+                    [
+                        [
+                            np.clip(landmarks[idx].x * w, 0, w - 1),
+                            np.clip(landmarks[idx].y * h, 0, h - 1),
+                        ]
+                        for idx in idx_group
+                    ],
+                    dtype=np.int32,
+                )
+                exclude_polygons.append(pts)
+
+            mean_rgb = compute_polygon_mean_rgb(frames_rgb[i], polygons, exclude_polygons)
             if mean_rgb is not None:
                 rgb_trace[i] = mean_rgb
                 last_rgb = mean_rgb
