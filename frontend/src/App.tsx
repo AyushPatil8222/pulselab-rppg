@@ -41,6 +41,16 @@ const HUD_NODES = [10, 109, 338, 67, 297, 70, 9, 300, 33, 133, 362, 263, 234, 45
 export function App() {
   const [dark, setDark] = useState(true);
   const [tab, setTab] = useState<'live' | 'calibration'>('live');
+  const [scanMode, setScanMode] = useState<'30s' | 'continuous'>('30s');
+  const [scanElapsed, setScanElapsed] = useState(0);
+  const [scanSummary, setScanSummary] = useState<{
+    bpm: number | null;
+    rmssd_ms: number | null;
+    sdnn_ms: number | null;
+    respiration_rpm: number | null;
+    sqi: number;
+    samples: number;
+  } | null>(null);
   const [running, setRunning] = useState(false);
   const [recording, setRecording] = useState(false);
   const [savedPath, setSavedPath] = useState<string | null>(null);
@@ -55,6 +65,8 @@ export function App() {
   const timerRef = useRef<number | null>(null);
   const inFlightRef = useRef(false);
   const useHttpFallbackRef = useRef(false);
+  const scanStartRef = useRef<number | null>(null);
+  const scanSamplesRef = useRef<TelemetryPayload[]>([]);
 
   const stopCamera = () => {
     if (timerRef.current !== null) {
@@ -77,13 +89,42 @@ export function App() {
       ctx?.clearRect(0, 0, overlayRef.current.width, overlayRef.current.height);
     }
     inFlightRef.current = false;
+    scanStartRef.current = null;
     setRunning(false);
     setTelemetry(INITIAL_TELEMETRY);
+  };
+
+  const finishTimedScan = () => {
+    const valid = scanSamplesRef.current.filter(
+      (s) => s.buffer_seconds >= 4.0 && s.sqi.label !== 'POOR' && s.bpm !== null,
+    );
+    const avg = (vals: (number | null)[]) => {
+      const nums = vals.filter((v): v is number => v !== null && Number.isFinite(v));
+      if (nums.length === 0) return null;
+      return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10;
+    };
+    const sqiAvg =
+      valid.length > 0
+        ? Math.round(valid.reduce((a, s) => a + s.sqi.score, 0) / valid.length)
+        : 0;
+    setScanSummary({
+      bpm: avg(valid.map((s) => s.bpm)),
+      rmssd_ms: avg(valid.map((s) => s.rmssd_ms)),
+      sdnn_ms: avg(valid.map((s) => s.sdnn_ms)),
+      respiration_rpm: avg(valid.map((s) => s.respiration_rpm)),
+      sqi: sqiAvg,
+      samples: valid.length,
+    });
+    stopCamera();
   };
 
   const startCamera = async () => {
     stopCamera();
     setErrorMsg(null);
+    setScanSummary(null);
+    setScanElapsed(0);
+    scanSamplesRef.current = [];
+    scanStartRef.current = performance.now();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480, frameRate: { ideal: 30 } },
@@ -111,6 +152,7 @@ export function App() {
         const data: TelemetryPayload = JSON.parse(evt.data);
         setTelemetry(data);
         setRecording(data.recording);
+        scanSamplesRef.current.push(data);
       };
       ws.onerror = () => {
         inFlightRef.current = false;
@@ -134,6 +176,14 @@ export function App() {
         ctx.drawImage(v, 0, 0, capCanvas.width, capCanvas.height);
         const image = capCanvas.toDataURL('image/png');
         const ts = performance.now() / 1000;
+        if (scanStartRef.current !== null) {
+          const elapsed = (performance.now() - scanStartRef.current) / 1000;
+          setScanElapsed(elapsed);
+          if (scanMode === '30s' && elapsed >= 30.0) {
+            finishTimedScan();
+            return;
+          }
+        }
 
         if (!useHttpFallbackRef.current && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
           inFlightRef.current = true;
@@ -153,6 +203,7 @@ export function App() {
               const data: TelemetryPayload = await res.json();
               setTelemetry(data);
               setRecording(data.recording);
+              scanSamplesRef.current.push(data);
             }
           } catch {
             setErrorMsg('Connection lost. Is the PulseLab backend running?');
@@ -375,7 +426,67 @@ export function App() {
                 playsInline
                 className="absolute inset-0 w-full h-full object-cover"
               />
-              {!running && (
+              {!running && scanSummary && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+                  <div className="w-full max-w-md rounded-2xl border border-cyan-400/40 bg-slate-900/90 p-6 shadow-[0_0_40px_rgba(34,211,238,0.2)] text-center space-y-4">
+                    <div className="text-[11px] font-mono uppercase tracking-[0.25em] text-emerald-400">
+                      30s Biometric Scan Complete
+                    </div>
+                    {scanSummary.bpm !== null ? (
+                      <div>
+                        <div className="text-5xl font-bold tabular-nums bg-gradient-to-r from-cyan-300 to-emerald-400 bg-clip-text text-transparent">
+                          {scanSummary.bpm}
+                          <span className="text-base font-normal text-slate-400 ml-1.5">BPM</span>
+                        </div>
+                        <div className="text-xs font-mono text-slate-400 mt-1">
+                          Avg SQI {scanSummary.sqi}% • {scanSummary.samples} valid frames
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-sm text-rose-400">
+                        Not enough GOOD/FAIR frames captured. Try again in brighter front lighting.
+                      </div>
+                    )}
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div className="rounded-xl border border-cyan-500/20 bg-slate-950/70 p-2.5">
+                        <div className="text-[10px] text-slate-400">RMSSD</div>
+                        <div className="text-sm font-bold text-cyan-300">
+                          {scanSummary.rmssd_ms !== null ? `${scanSummary.rmssd_ms} ms` : '--'}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-cyan-500/20 bg-slate-950/70 p-2.5">
+                        <div className="text-[10px] text-slate-400">SDNN</div>
+                        <div className="text-sm font-bold text-cyan-300">
+                          {scanSummary.sdnn_ms !== null ? `${scanSummary.sdnn_ms} ms` : '--'}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-cyan-500/20 bg-slate-950/70 p-2.5">
+                        <div className="text-[10px] text-slate-400">Resp</div>
+                        <div className="text-sm font-bold text-emerald-400">
+                          {scanSummary.respiration_rpm !== null
+                            ? `${scanSummary.respiration_rpm} rpm`
+                            : '--'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex justify-center gap-3 pt-2">
+                      <button
+                        onClick={startCamera}
+                        className="rounded-xl border border-cyan-300/60 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 px-5 py-2 text-xs font-mono uppercase tracking-wider"
+                      >
+                        ▶ Scan Again
+                      </button>
+                      <button
+                        onClick={() => setScanSummary(null)}
+                        className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-mono uppercase tracking-wider text-slate-300 hover:bg-slate-800"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {!running && !scanSummary && (
                 <div
                   className="absolute inset-0 flex flex-col items-center justify-center"
                   style={{
@@ -428,11 +539,39 @@ export function App() {
                     }`}
                   />
                   <span className="font-mono tracking-wider">
-                    {running ? `LIVE • BUFFER ${bufSec.toFixed(1)}s` : 'STANDBY'}
+                    {running
+                      ? scanMode === '30s'
+                        ? `SCANNING • ${Math.max(0, Math.ceil(30 - scanElapsed))}s LEFT`
+                        : `LIVE • BUFFER ${bufSec.toFixed(1)}s`
+                      : 'STANDBY'}
                   </span>
                 </div>
 
                 <div className="pointer-events-auto flex items-center gap-2">
+                  <div className="hidden sm:flex items-center rounded-xl border border-cyan-500/30 bg-slate-950/70 p-0.5 backdrop-blur-md">
+                    <button
+                      onClick={() => setScanMode('30s')}
+                      disabled={running}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase transition disabled:opacity-50 ${
+                        scanMode === '30s'
+                          ? 'bg-cyan-500/25 text-cyan-200'
+                          : 'text-slate-400 hover:text-cyan-200'
+                      }`}
+                    >
+                      30s Scan
+                    </button>
+                    <button
+                      onClick={() => setScanMode('continuous')}
+                      disabled={running}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase transition disabled:opacity-50 ${
+                        scanMode === 'continuous'
+                          ? 'bg-cyan-500/25 text-cyan-200'
+                          : 'text-slate-400 hover:text-cyan-200'
+                      }`}
+                    >
+                      Continuous
+                    </button>
+                  </div>
                   {!running ? (
                     <button
                       onClick={startCamera}
