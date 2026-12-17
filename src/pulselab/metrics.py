@@ -34,7 +34,15 @@ def estimate_hr_welch(
     band_freqs = freqs[mask]
     band_psd = psd[mask]
     peak_idx = int(np.argmax(band_psd))
-    return float(band_freqs[peak_idx] * 60.0)
+    peak_freq = float(band_freqs[peak_idx])
+    if 0 < peak_idx < band_psd.size - 1:
+        y_l, y_c, y_r = band_psd[peak_idx - 1], band_psd[peak_idx], band_psd[peak_idx + 1]
+        denom = y_l - 2.0 * y_c + y_r
+        if abs(denom) > 1e-18:
+            delta = float(np.clip(0.5 * (y_l - y_r) / denom, -0.5, 0.5))
+            df = float(band_freqs[1] - band_freqs[0])
+            peak_freq += delta * df
+    return float(peak_freq * 60.0)
 
 
 def sliding_window_hr(

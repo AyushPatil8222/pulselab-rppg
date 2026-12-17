@@ -16,7 +16,11 @@ from pulselab.app.physiology import compute_hrv_metrics, estimate_respiration_ra
 from pulselab.methods.classical import chrom_rppg, pos_rppg
 from pulselab.metrics import estimate_hr_welch
 from pulselab.roi import ROI_POLYGONS, compute_polygon_mean_rgb, ensure_face_landmarker_model
-from pulselab.sqi import compute_window_sqi_features, score_sqi_rules
+from pulselab.sqi import (
+    compute_spectral_features,
+    compute_window_sqi_features,
+    score_sqi_rules,
+)
 
 
 class LiveSessionProcessor:
@@ -173,20 +177,41 @@ class LiveSessionProcessor:
 
             hr_pos = estimate_hr_welch(bvp_pos, fps=target_fps, min_bpm=45.0, max_bpm=150.0)
             hr_chrom = estimate_hr_welch(bvp_chrom, fps=target_fps, min_bpm=45.0, max_bpm=150.0)
-            if np.isfinite(hr_pos):
-                prev_bpm = self._cached_metrics["bpm"]
-                if prev_bpm is not None and abs(hr_pos - prev_bpm) < 15.0:
-                    bpm = round(float(0.65 * prev_bpm + 0.35 * hr_pos), 1)
-                else:
-                    bpm = round(float(hr_pos), 1)
+            snr_pos, _ = compute_spectral_features(
+                bvp_pos, fps=target_fps, min_bpm=45.0, max_bpm=150.0
+            )
+            snr_chrom, _ = compute_spectral_features(
+                bvp_chrom, fps=target_fps, min_bpm=45.0, max_bpm=150.0
+            )
 
-            hrv = compute_hrv_metrics(bvp_pos, fps=target_fps)
+            best_bvp = bvp_pos if snr_pos >= snr_chrom else bvp_chrom
+            raw_hr: float | None = None
+            if np.isfinite(hr_pos) and np.isfinite(hr_chrom):
+                if abs(hr_pos - hr_chrom) <= 8.0:
+                    w_pos = float(np.exp(np.clip(snr_pos, -10.0, 15.0) * 0.5))
+                    w_chr = float(np.exp(np.clip(snr_chrom, -10.0, 15.0) * 0.5))
+                    raw_hr = (w_pos * hr_pos + w_chr * hr_chrom) / (w_pos + w_chr)
+                else:
+                    raw_hr = hr_pos if snr_pos >= snr_chrom else hr_chrom
+            elif np.isfinite(hr_pos):
+                raw_hr = hr_pos
+            elif np.isfinite(hr_chrom):
+                raw_hr = hr_chrom
+
+            if raw_hr is not None:
+                prev_bpm = self._cached_metrics["bpm"]
+                if prev_bpm is not None and abs(raw_hr - prev_bpm) < 15.0:
+                    bpm = round(float(0.65 * prev_bpm + 0.35 * raw_hr), 1)
+                else:
+                    bpm = round(float(raw_hr), 1)
+
+            hrv = compute_hrv_metrics(best_bvp, fps=target_fps)
             rmssd_ms = hrv["rmssd_ms"]
             sdnn_ms = hrv["sdnn_ms"]
             resp_rpm = estimate_respiration_rate(rgb_arr[:, 1], fps=target_fps)
 
             sqi_feat = compute_window_sqi_features(
-                bvp=bvp_pos,
+                bvp=best_bvp,
                 fps=target_fps,
                 hr_pos=hr_pos,
                 hr_neural=hr_chrom,
@@ -202,7 +227,7 @@ class LiveSessionProcessor:
                 "reasons": list(sqi_res.reasons),
             }
 
-            tail = bvp_pos[-min(180, bvp_pos.size) :]
+            tail = best_bvp[-min(180, best_bvp.size) :]
             std = float(np.std(tail))
             if std > 1e-10:
                 tail = (tail - np.mean(tail)) / std
