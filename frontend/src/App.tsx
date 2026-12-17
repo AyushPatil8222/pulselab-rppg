@@ -24,6 +24,7 @@ export function App() {
   const [savedPath, setSavedPath] = useState<string | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryPayload>(INITIAL_TELEMETRY);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const meshEdgesRef = useRef<number[][]>([]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
@@ -146,6 +147,15 @@ export function App() {
   };
 
   useEffect(() => {
+    fetch('/api/mesh-topology')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.edges) meshEdgesRef.current = d.edges;
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     const canvas = overlayRef.current;
     const video = videoRef.current;
     if (!canvas || !video) return;
@@ -155,12 +165,74 @@ export function App() {
     canvas.height = video.clientHeight || 480;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    const pts = telemetry.mesh_points ?? [];
+    const edges = meshEdgesRef.current;
     const isPoorColor = telemetry.sqi.label === 'POOR';
-    ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#10b981';
-    ctx.fillStyle = isPoorColor ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.18)';
-    ctx.lineWidth = 2;
 
-    if (telemetry.roi_polygons.length > 0) {
+    if (pts.length > 0 && edges.length > 0) {
+      // Draw full 468-point Face Mesh wireframe
+      ctx.strokeStyle = isPoorColor ? 'rgba(255, 255, 255, 0.35)' : 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      for (const [i, j] of edges) {
+        const p1 = pts[i];
+        const p2 = pts[j];
+        if (!p1 || !p2) continue;
+        ctx.moveTo(p1[0] * canvas.width, p1[1] * canvas.height);
+        ctx.lineTo(p2[0] * canvas.width, p2[1] * canvas.height);
+      }
+      ctx.stroke();
+
+      // Draw subtle landmark vertices
+      ctx.fillStyle = isPoorColor ? 'rgba(245, 158, 11, 0.65)' : 'rgba(16, 185, 129, 0.7)';
+      for (let k = 0; k < pts.length; k += 2) {
+        const [nx, ny] = pts[k];
+        ctx.fillRect(nx * canvas.width - 1, ny * canvas.height - 1, 2, 2);
+      }
+
+      // Draw corner bounding-box brackets around the face
+      let minX = 1;
+      let minY = 1;
+      let maxX = 0;
+      let maxY = 0;
+      for (const [nx, ny] of pts) {
+        if (nx < minX) minX = nx;
+        if (ny < minY) minY = ny;
+        if (nx > maxX) maxX = nx;
+        if (ny > maxY) maxY = ny;
+      }
+      const x0 = minX * canvas.width - 12;
+      const y0 = minY * canvas.height - 12;
+      const x1 = maxX * canvas.width + 12;
+      const y1 = maxY * canvas.height + 12;
+      const b = 18;
+      ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + b); ctx.lineTo(x0, y0); ctx.lineTo(x0 + b, y0);
+      ctx.moveTo(x1 - b, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + b);
+      ctx.moveTo(x0, y1 - b); ctx.lineTo(x0, y1); ctx.lineTo(x0 + b, y1);
+      ctx.moveTo(x1 - b, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - b);
+      ctx.stroke();
+
+      // Highlight key landmarks (+ markers on eyes, nose tip, mouth corners)
+      const keyIdx = [33, 133, 362, 263, 1, 61, 291];
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 1.8;
+      for (const idx of keyIdx) {
+        const p = pts[idx];
+        if (!p) continue;
+        const cx = p[0] * canvas.width;
+        const cy = p[1] * canvas.height;
+        ctx.beginPath();
+        ctx.moveTo(cx - 4, cy); ctx.lineTo(cx + 4, cy);
+        ctx.moveTo(cx, cy - 4); ctx.lineTo(cx, cy + 4);
+        ctx.stroke();
+      }
+    } else if (telemetry.roi_polygons.length > 0) {
+      ctx.strokeStyle = isPoorColor ? '#f59e0b' : '#10b981';
+      ctx.fillStyle = isPoorColor ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.18)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       for (const poly of telemetry.roi_polygons) {
         if (poly.length < 3) continue;

@@ -99,6 +99,7 @@ class LiveSessionProcessor:
         result = self._landmarker.detect(mp_img)
 
         roi_polygons_norm: list[list[list[float]]] = []
+        mesh_points: list[list[float]] = []
         face_detected = False
         conf = 0.0
         center = np.array([np.nan, np.nan], dtype=np.float64)
@@ -106,6 +107,7 @@ class LiveSessionProcessor:
 
         if result.face_landmarks:
             landmarks = result.face_landmarks[0]
+            mesh_points = [[round(float(lm.x), 4), round(float(lm.y), 4)] for lm in landmarks[:468]]
             polygons_px: list[np.ndarray] = []
             exclude_px: list[np.ndarray] = []
             xs: list[float] = []
@@ -280,6 +282,7 @@ class LiveSessionProcessor:
             "sqi": sqi_payload,
             "waveform": waveform,
             "roi_polygons": roi_polygons_norm,
+            "mesh_points": mesh_points,
             "face_detected": face_detected,
             "buffer_seconds": round(float(buf_sec), 1),
             "recording": self.recording,

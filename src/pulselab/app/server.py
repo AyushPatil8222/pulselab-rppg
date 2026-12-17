@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import cv2
+import mediapipe as mp
 import numpy as np
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -63,6 +64,11 @@ def create_app(
             "local_only": True,
             "notice": "Wellness estimate only, not a medical device.",
         }
+
+    @app.get("/api/mesh-topology")
+    def mesh_topology() -> dict[str, list[list[int]]]:
+        tess = mp.tasks.vision.FaceLandmarksConnections.FACE_LANDMARKS_TESSELATION
+        return {"edges": [[int(c.start), int(c.end)] for c in tess]}
 
     @app.get("/api/calibration")
     def get_calibration() -> list[dict[str, Any]]:

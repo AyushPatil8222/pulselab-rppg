@@ -14,6 +14,7 @@ export interface TelemetryPayload {
   sqi: SQIState;
   waveform: number[];
   roi_polygons: number[][][];
+  mesh_points?: number[][];
   face_detected: boolean;
   buffer_seconds: number;
   recording: boolean;
