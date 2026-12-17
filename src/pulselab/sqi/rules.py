@@ -32,14 +32,14 @@ def score_sqi_rules(features: SQIFeatures) -> SQIResult:
     """Compute a transparent 0-100 SQI score and GOOD/FAIR/POOR label."""
     reasons: list[str] = []
 
-    snr_pts = _linear_score(features.spectral_peak_snr, low=-5.0, high=10.0, max_pts=30.0)
-    dom_pts = _linear_score(features.peak_dominance_ratio, low=1.0, high=5.0, max_pts=20.0)
+    snr_pts = _linear_score(features.spectral_peak_snr, low=-6.0, high=6.0, max_pts=30.0)
+    dom_pts = _linear_score(features.peak_dominance_ratio, low=1.0, high=4.0, max_pts=20.0)
     agree_pts = _linear_score(
         15.0 - features.inter_method_agreement_bpm, low=0.0, high=15.0, max_pts=25.0
     )
     face_pts = _linear_score(features.face_detection_confidence, low=0.0, high=1.0, max_pts=15.0)
     motion_pts = _linear_score(
-        0.03 - features.motion_magnitude, low=0.0, high=0.03, max_pts=10.0
+        0.045 - features.motion_magnitude, low=0.0, high=0.045, max_pts=10.0
     )
 
     score = snr_pts + dom_pts + agree_pts + face_pts + motion_pts

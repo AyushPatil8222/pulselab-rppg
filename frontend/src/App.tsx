@@ -177,8 +177,17 @@ export function App() {
         if (!v || inFlightRef.current) return;
         const ctx = capCanvas.getContext('2d');
         if (!ctx) return;
-        ctx.drawImage(v, 0, 0, capCanvas.width, capCanvas.height);
-        const image = capCanvas.toDataURL('image/png');
+        const vw = v.videoWidth || 320;
+        const vh = v.videoHeight || 240;
+        const scale = Math.min(1, 320 / Math.max(vw, vh));
+        const cw = Math.max(160, Math.round(vw * scale));
+        const ch = Math.max(120, Math.round(vh * scale));
+        if (capCanvas.width !== cw || capCanvas.height !== ch) {
+          capCanvas.width = cw;
+          capCanvas.height = ch;
+        }
+        ctx.drawImage(v, 0, 0, cw, ch);
+        const image = capCanvas.toDataURL('image/jpeg', 0.92);
         const ts = performance.now() / 1000;
         if (scanStartRef.current !== null) {
           const elapsed = (performance.now() - scanStartRef.current) / 1000;
