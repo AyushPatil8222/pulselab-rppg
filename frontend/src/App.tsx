@@ -49,6 +49,10 @@ export function App() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    if (overlayRef.current) {
+      const ctx = overlayRef.current.getContext('2d');
+      ctx?.clearRect(0, 0, overlayRef.current.width, overlayRef.current.height);
+    }
     inFlightRef.current = false;
     setRunning(false);
   };
@@ -101,7 +105,7 @@ export function App() {
         const ctx = capCanvas.getContext('2d');
         if (!ctx) return;
         ctx.drawImage(v, 0, 0, capCanvas.width, capCanvas.height);
-        const image = capCanvas.toDataURL('image/jpeg', 0.88);
+        const image = capCanvas.toDataURL('image/png');
         inFlightRef.current = true;
         wsRef.current.send(JSON.stringify({ image, ts: performance.now() / 1000 }));
       }, 66);

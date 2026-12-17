@@ -10,6 +10,7 @@ from typing import Any
 
 import mediapipe as mp
 import numpy as np
+from scipy.signal import detrend as scipy_detrend
 
 from pulselab.app.physiology import compute_hrv_metrics, estimate_respiration_rate
 from pulselab.methods.classical import chrom_rppg, pos_rppg
@@ -163,12 +164,15 @@ class LiveSessionProcessor:
             rgb_arr = np.column_stack(
                 [np.interp(uniform_ts, ts_arr, rgb_raw[:, ch]) for ch in range(3)]
             )
+            # Remove slow auto-exposure / illumination drift while preserving channel means
+            ch_means = np.mean(rgb_arr, axis=0, keepdims=True)
+            rgb_arr = scipy_detrend(rgb_arr, axis=0, type="linear") + ch_means
 
-            bvp_pos = pos_rppg(rgb_arr, fps=target_fps)
-            bvp_chrom = chrom_rppg(rgb_arr, fps=target_fps)
+            bvp_pos = pos_rppg(rgb_arr, fps=target_fps, low_hz=0.75, high_hz=2.5)
+            bvp_chrom = chrom_rppg(rgb_arr, fps=target_fps, low_hz=0.75, high_hz=2.5)
 
-            hr_pos = estimate_hr_welch(bvp_pos, fps=target_fps)
-            hr_chrom = estimate_hr_welch(bvp_chrom, fps=target_fps)
+            hr_pos = estimate_hr_welch(bvp_pos, fps=target_fps, min_bpm=45.0, max_bpm=150.0)
+            hr_chrom = estimate_hr_welch(bvp_chrom, fps=target_fps, min_bpm=45.0, max_bpm=150.0)
             if np.isfinite(hr_pos):
                 prev_bpm = self._cached_metrics["bpm"]
                 if prev_bpm is not None and abs(hr_pos - prev_bpm) < 15.0:
@@ -188,6 +192,8 @@ class LiveSessionProcessor:
                 hr_neural=hr_chrom,
                 face_confidence=np.asarray(self._conf, dtype=np.float64),
                 roi_centers=np.asarray(self._centers, dtype=np.float64),
+                min_bpm=45.0,
+                max_bpm=150.0,
             )
             sqi_res = score_sqi_rules(sqi_feat)
             sqi_payload = {
