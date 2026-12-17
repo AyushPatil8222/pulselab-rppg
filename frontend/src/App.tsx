@@ -234,6 +234,30 @@ export function App() {
     ctx.moveTo(x0, y1 - b); ctx.lineTo(x0, y1); ctx.lineTo(x0 + b, y1);
     ctx.moveTo(x1 - b, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - b);
     ctx.stroke();
+
+    // Animated biometric scan-line sweep across face box
+    const phase = (performance.now() / 1800) % 1;
+    const scanY = y0 + phase * (y1 - y0);
+    const grad = ctx.createLinearGradient(x0, scanY, x1, scanY);
+    grad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+    grad.addColorStop(0.5, isPoorColor ? 'rgba(245, 158, 11, 0.75)' : 'rgba(34, 211, 238, 0.85)');
+    grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 4, scanY);
+    ctx.lineTo(x1 - 4, scanY);
+    ctx.stroke();
+
+    // HUD lock label above bounding box
+    ctx.shadowBlur = 0;
+    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = isPoorColor ? '#fbbf24' : '#67e8f9';
+    ctx.fillText(
+      isPoorColor ? 'SIGNAL UNSTABLE • HOLD STILL' : 'BIOMETRIC LOCK • FULL-FACE ROI',
+      x0,
+      Math.max(14, y0 - 6),
+    );
     ctx.restore();
   }, [telemetry]);
 
@@ -254,14 +278,16 @@ export function App() {
 
   const bufSec = Math.max(0, telemetry.buffer_seconds);
   const isBuffering = running && bufSec < 4.0;
-  const isPoor = !isBuffering && telemetry.sqi.label === 'POOR';
-  const sqiStroke = isBuffering
-    ? '#38bdf8'
-    : telemetry.sqi.label === 'GOOD'
-      ? '#10b981'
-      : telemetry.sqi.label === 'FAIR'
-        ? '#f59e0b'
-        : '#f43f5e';
+  const isPoor = running && !isBuffering && telemetry.sqi.label === 'POOR';
+  const sqiStroke = !running
+    ? '#22d3ee'
+    : isBuffering
+      ? '#38bdf8'
+      : telemetry.sqi.label === 'GOOD'
+        ? '#10b981'
+        : telemetry.sqi.label === 'FAIR'
+          ? '#f59e0b'
+          : '#f43f5e';
 
   return (
     <div className={dark ? 'dark' : ''}>
@@ -341,6 +367,30 @@ export function App() {
                 playsInline
                 className="absolute inset-0 w-full h-full object-cover"
               />
+              {!running && (
+                <div
+                  className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"
+                  style={{
+                    backgroundImage:
+                      'radial-gradient(circle at center, rgba(6,182,212,0.12) 0%, rgba(5,11,22,0.92) 65%), linear-gradient(rgba(34,211,238,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.05) 1px, transparent 1px)',
+                    backgroundSize: '100% 100%, 36px 36px, 36px 36px',
+                  }}
+                >
+                  <div className="relative w-44 h-44 flex items-center justify-center">
+                    <div
+                      className="absolute inset-0 rounded-full border border-cyan-400/30 border-dashed animate-spin"
+                      style={{ animationDuration: '18s' }}
+                    />
+                    <div className="absolute inset-4 rounded-full border border-emerald-400/35" />
+                    <div className="text-center">
+                      <div className="text-[11px] font-mono tracking-[0.25em] text-cyan-300">
+                        OPTICAL rPPG
+                      </div>
+                      <div className="text-xs text-slate-400 mt-1">Click Start Camera</div>
+                    </div>
+                  </div>
+                </div>
+              )}
               <canvas
                 ref={overlayRef}
                 className="absolute inset-0 w-full h-full pointer-events-none"
@@ -500,22 +550,28 @@ export function App() {
 
                   <RadialGauge
                     value={
-                      isBuffering
-                        ? Math.round((bufSec / 4.0) * 100)
-                        : Math.round(telemetry.sqi.score)
+                      !running
+                        ? 0
+                        : isBuffering
+                          ? Math.round((bufSec / 4.0) * 100)
+                          : Math.round(telemetry.sqi.score)
                     }
                     label={
-                      isBuffering
-                        ? `${Math.min(100, Math.round((bufSec / 4.0) * 100))}%`
-                        : `${Math.round(telemetry.sqi.score)}%`
+                      !running
+                        ? '--'
+                        : isBuffering
+                          ? `${Math.min(100, Math.round((bufSec / 4.0) * 100))}%`
+                          : `${Math.round(telemetry.sqi.score)}%`
                     }
-                    sublabel={isBuffering ? 'BUF' : telemetry.sqi.label}
+                    sublabel={!running ? 'IDLE' : isBuffering ? 'BUF' : telemetry.sqi.label}
                     colorClass={
-                      isBuffering
-                        ? 'text-sky-400'
-                        : isPoor
-                          ? 'text-rose-400'
-                          : 'text-emerald-400'
+                      !running
+                        ? 'text-cyan-300'
+                        : isBuffering
+                          ? 'text-sky-400'
+                          : isPoor
+                            ? 'text-rose-400'
+                            : 'text-emerald-400'
                     }
                     strokeColor={sqiStroke}
                   />
