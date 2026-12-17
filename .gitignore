@@ -15,6 +15,7 @@ data/*
 !data/.gitkeep
 !data/README.md
 models/*.task
+certs/
 *.avi
 *.mp4
 *.mkv

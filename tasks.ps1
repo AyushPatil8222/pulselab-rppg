@@ -1,6 +1,6 @@
 param(
     [Parameter(Position=0)]
-    [ValidateSet("setup", "test", "lint", "feasibility", "benchmark", "sqi", "app")]
+    [ValidateSet("setup", "test", "lint", "feasibility", "benchmark", "sqi", "app", "app-https")]
     [string]$Task = "test"
 )
 
@@ -31,5 +31,8 @@ switch ($Task) {
     }
     "app" {
         & $Python -m uvicorn pulselab.app.server:app --host 127.0.0.1 --port 8000
+    }
+    "app-https" {
+        & $Python scripts/run_https.py
     }
 }
