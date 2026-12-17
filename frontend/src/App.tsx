@@ -73,8 +73,8 @@ export function App() {
       ws.onerror = () => setErrorMsg('WebSocket connection error. Is the FastAPI backend running?');
 
       const capCanvas = document.createElement('canvas');
-      capCanvas.width = 320;
-      capCanvas.height = 240;
+      capCanvas.width = 480;
+      capCanvas.height = 360;
       captureCanvasRef.current = capCanvas;
 
       timerRef.current = window.setInterval(() => {
@@ -83,7 +83,7 @@ export function App() {
         const ctx = capCanvas.getContext('2d');
         if (!ctx) return;
         ctx.drawImage(v, 0, 0, capCanvas.width, capCanvas.height);
-        const image = capCanvas.toDataURL('image/jpeg', 0.8);
+        const image = capCanvas.toDataURL('image/jpeg', 0.92);
         wsRef.current.send(JSON.stringify({ image, ts: performance.now() / 1000 }));
       }, 66); // ~15 fps capture for smooth CPU-friendly local processing
 

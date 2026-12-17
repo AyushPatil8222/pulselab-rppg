@@ -1,0 +1,173 @@
+[
+  {
+    "ts_sec": 4.09219999999553,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.14819999999553,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.21219999999553,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.2766000000014905,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.33689999999851,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.41579999999702,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.47289999999851,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.53819999999553,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.602,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.66769999999553,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.734199999995529,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.8018999999985095,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.87860000000149,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 4.93310000000149,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 5.006699999995529,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 5.06910000000149,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 5.13239999999851,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 5.1972999999970195,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  },
+  {
+    "ts_sec": 5.26279999999702,
+    "bpm": null,
+    "rmssd_ms": null,
+    "sdnn_ms": null,
+    "respiration_rpm": null,
+    "sqi_score": 0.0,
+    "sqi_label": "POOR"
+  }
+]
