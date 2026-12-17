@@ -264,9 +264,11 @@ export function App() {
     }
   };
 
-  const isPoor = telemetry.sqi.label === 'POOR';
-  const badgeClasses =
-    telemetry.sqi.label === 'GOOD'
+  const isBuffering = running && telemetry.buffer_seconds < 4.0;
+  const isPoor = !isBuffering && telemetry.sqi.label === 'POOR';
+  const badgeClasses = isBuffering
+    ? 'bg-sky-500/15 text-sky-400 border-sky-500/30'
+    : telemetry.sqi.label === 'GOOD'
       ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
       : telemetry.sqi.label === 'FAIR'
         ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
@@ -384,11 +386,29 @@ export function App() {
                         Signal Quality Index
                       </span>
                       <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${badgeClasses}`}>
-                        {telemetry.sqi.label} ({telemetry.sqi.score.toFixed(0)}/100)
+                        {isBuffering
+                          ? `CALIBRATING (${Math.min(100, Math.round((telemetry.buffer_seconds / 4.0) * 100))}%)`
+                          : `${telemetry.sqi.label} (${telemetry.sqi.score.toFixed(0)}/100)`}
                       </span>
                     </div>
 
-                    {isPoor ? (
+                    {isBuffering ? (
+                      <div className="rounded-lg bg-sky-500/10 border border-sky-500/30 p-4 text-sky-400">
+                        <div className="text-lg font-semibold">Buffering Signal...</div>
+                        <p className="text-xs mt-1">
+                          Collecting initial frames ({telemetry.buffer_seconds.toFixed(1)}s / 4.0s).
+                          Hold still facing the camera.
+                        </p>
+                        <div className="mt-3 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full bg-sky-400 transition-all duration-200"
+                            style={{
+                              width: `${Math.min(100, (telemetry.buffer_seconds / 4.0) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ) : isPoor ? (
                       <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-4 text-rose-500">
                         <div className="text-lg font-bold">Unreliable Signal (POOR)</div>
                         <p className="text-xs mt-1">
