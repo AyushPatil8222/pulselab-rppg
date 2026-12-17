@@ -32,6 +32,7 @@ export function App() {
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const inFlightRef = useRef(false);
+  const useHttpFallbackRef = useRef(false);
 
   const stopCamera = () => {
     if (timerRef.current !== null) {
@@ -77,6 +78,7 @@ export function App() {
         }
       }
 
+      useHttpFallbackRef.current = false;
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
       const ws = new WebSocket(`${proto}://${window.location.host}/ws/stream`);
       wsRef.current = ws;
@@ -89,7 +91,10 @@ export function App() {
       };
       ws.onerror = () => {
         inFlightRef.current = false;
-        setErrorMsg('WebSocket connection error. Is the FastAPI backend running?');
+        useHttpFallbackRef.current = true;
+      };
+      ws.onclose = () => {
+        inFlightRef.current = false;
       };
 
       const capCanvas = document.createElement('canvas');
@@ -98,16 +103,40 @@ export function App() {
       captureCanvasRef.current = capCanvas;
 
       inFlightRef.current = false;
-      timerRef.current = window.setInterval(() => {
+      timerRef.current = window.setInterval(async () => {
         const v = videoRef.current;
-        if (!v || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
-        if (inFlightRef.current) return;
+        if (!v || inFlightRef.current) return;
         const ctx = capCanvas.getContext('2d');
         if (!ctx) return;
         ctx.drawImage(v, 0, 0, capCanvas.width, capCanvas.height);
         const image = capCanvas.toDataURL('image/png');
-        inFlightRef.current = true;
-        wsRef.current.send(JSON.stringify({ image, ts: performance.now() / 1000 }));
+        const ts = performance.now() / 1000;
+
+        if (!useHttpFallbackRef.current && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          inFlightRef.current = true;
+          wsRef.current.send(JSON.stringify({ image, ts }));
+          return;
+        }
+
+        if (useHttpFallbackRef.current || !wsRef.current || wsRef.current.readyState === WebSocket.CLOSED) {
+          inFlightRef.current = true;
+          try {
+            const res = await fetch('/api/frame', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ image, ts }),
+            });
+            if (res.ok) {
+              const data: TelemetryPayload = await res.json();
+              setTelemetry(data);
+              setRecording(data.recording);
+            }
+          } catch {
+            setErrorMsg('Connection lost. Is the PulseLab backend running?');
+          } finally {
+            inFlightRef.current = false;
+          }
+        }
       }, 66);
 
       setRunning(true);

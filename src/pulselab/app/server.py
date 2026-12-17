@@ -19,6 +19,13 @@ from starlette.websockets import WebSocketState
 from pulselab.app.session import LiveSessionProcessor
 
 
+class FrameIn(BaseModel):
+    """Single base64-encoded frame for HTTP fallback."""
+
+    image: str
+    ts: float | None = None
+
+
 class CalibrationEntryIn(BaseModel):
     """Reference pulse oximeter reading submitted by user."""
 
@@ -93,6 +100,20 @@ def create_app(
     def stop_record() -> dict[str, Any]:
         saved_path = get_processor().stop_recording()
         return {"recording": False, "saved_path": str(saved_path) if saved_path else None}
+
+    @app.post("/api/frame")
+    def process_frame_http(payload: FrameIn) -> dict[str, Any]:
+        """HTTP fallback for browsers (e.g. iOS Safari) that block wss:// on self-signed certs."""
+        data_url = payload.image
+        ts_sec = float(payload.ts if payload.ts is not None else time.monotonic())
+        b64 = data_url.split(",", 1)[1] if "," in data_url else data_url
+        raw = base64.b64decode(b64)
+        arr = np.frombuffer(raw, dtype=np.uint8)
+        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if bgr is None:
+            return {"error": "invalid_frame"}
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        return get_processor().process_frame(rgb, ts_sec=ts_sec)
 
     @app.websocket("/ws/stream")
     async def ws_stream(websocket: WebSocket) -> None:
