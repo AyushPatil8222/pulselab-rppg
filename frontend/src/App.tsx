@@ -358,10 +358,16 @@ export function App() {
             </div>
           )}
 
-          {tab === 'calibration' ? (
+          {tab === 'calibration' && (
             <CalibrationView currentCameraBpm={isPoor || isBuffering ? null : telemetry.bpm} />
-          ) : (
-            <div className="relative w-full h-[calc(100vh-145px)] min-h-[540px] rounded-2xl overflow-hidden border border-cyan-500/30 bg-slate-950 shadow-2xl shadow-cyan-950/30">
+          )}
+          <div
+            className={
+              tab === 'live'
+                ? 'relative w-full h-[calc(100vh-145px)] min-h-[540px] rounded-2xl overflow-hidden border border-cyan-500/30 bg-slate-950 shadow-2xl shadow-cyan-950/30'
+                : 'hidden'
+            }
+          >
               {/* Full-bleed live camera + Face Mesh HUD canvas */}
               <video
                 ref={videoRef}
@@ -660,7 +666,6 @@ export function App() {
                 </div>
               )}
             </div>
-          )}
         </main>
 
         <footer className="border-t border-cyan-500/15 py-2.5 text-center text-xs text-slate-500">
